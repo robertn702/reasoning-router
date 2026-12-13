@@ -126,6 +126,22 @@ the prompt cache across them.
 
 See [`docs/harnesses/codex.md`](../../docs/harnesses/codex.md) for details.
 
+## Feedback
+
+Draft a GitHub issue about the proxy from the command line:
+
+```bash
+reasoning-router feedback "Setup was confusing" --kind friction
+```
+
+Issues on `robertn702/reasoning-router` are public, so the command only
+previews by default: it prints the title, body, a prefilled new-issue URL, and a
+`gh issue create` command, and never runs `gh`. Use `-` to read the message
+from stdin. Add `--post` to submit it with the GitHub CLI; agents must not
+pass `--post` without explicit human confirmation. The issue includes the
+package and Node.js versions, OS, and a timestamp, never environment variables
+or keys. See `reasoning-router --help` for all options.
+
 ## License
 
 [MIT](LICENSE)

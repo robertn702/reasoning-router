@@ -94,6 +94,16 @@ CLIProxyAPI は、Codex の Plus、Pro、Team プランでは GPT-6 モデル向
 
 詳細は [`docs/harnesses/codex.md`](../../docs/harnesses/codex.md) を参照してください。
 
+## フィードバック
+
+コマンドラインからプロキシに関する GitHub issue の下書きを作成できます。
+
+```bash
+reasoning-router feedback "Setup was confusing" --kind friction
+```
+
+`robertn702/reasoning-router` の issue は公開されるため、このコマンドはデフォルトではプレビューのみを行います。タイトル、本文、入力済みの新規 issue URL、`gh issue create` コマンドを表示し、`gh` は実行しません。メッセージを標準入力から読み込むには `-` を使います。`--post` を付けると GitHub CLI で送信します。エージェントは、人間の明示的な確認なしに `--post` を渡してはいけません。issue にはパッケージと Node.js のバージョン、OS、タイムスタンプが含まれ、環境変数やキーは含まれません。すべてのオプションは `reasoning-router --help` を参照してください。
+
 ## ライセンス
 
 [MIT](LICENSE)
