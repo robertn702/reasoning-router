@@ -15,8 +15,10 @@ export const feedbackHelp = `Feedback:
 
   Drafts a GitHub issue on ${repo}. Use "-" as the message (or pipe stdin
   with no message) to read it from stdin. --kind defaults to friction.
-  The issue includes the package version, Node.js version, OS platform, and a
-  timestamp; it never includes environment variables or API keys.
+  The context section records the package version, Node.js version, OS
+  platform, and a timestamp. Automatic context metadata never collects
+  environment variables or API keys, but the message, title, and --command
+  are sent verbatim, so review them before posting to keep secrets out.
 
   GitHub issues are public, so feedback previews by default: it prints the
   title, body, a prefilled new-issue URL, and a ready-to-run gh command, and
@@ -119,6 +121,7 @@ const parse = (args: string[]) =>
       post: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
       json: { type: "boolean", default: false },
+      help: { type: "boolean", short: "h", default: false },
     },
   });
 
@@ -161,6 +164,12 @@ export async function runFeedback(
     return code;
   };
 
+  const terminator = argv.indexOf("--");
+  if (terminator !== -1 && argv.slice(terminator + 1).includes("--dry-run")) {
+    json = argv.includes("--json");
+    return fail(2, '--dry-run appeared after "--"; pass flags before "--"');
+  }
+
   let parsed: ReturnType<typeof parse>;
   try {
     parsed = parse(argv);
@@ -171,6 +180,11 @@ export async function runFeedback(
   }
   const { values, positionals } = parsed;
   json = values.json;
+
+  if (values.help) {
+    await io.out(`${feedbackHelp}\n`);
+    return 0;
+  }
 
   const kind = kinds.find((k) => k === values.kind);
   if (!kind) {

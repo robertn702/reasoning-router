@@ -223,6 +223,41 @@ describe("feedback help", () => {
   });
 });
 
+describe("feedback help and the -- terminator", () => {
+  it("prints feedback help for --help and -h instead of drafting a message", async () => {
+    for (const flag of ["--help", "-h"]) {
+      const h = setup({ stdin: "ignored" });
+      expect(await h.run([flag])).toBe(0);
+      expect(h.out.join("")).toContain(feedbackHelp);
+      expect(h.out.join("")).not.toContain("Preview only");
+      expect(h.err).toEqual([]);
+      expect(h.ghCalls).toEqual([]);
+    }
+  });
+
+  it('drafts flags after "--" as the message', async () => {
+    const h = setup();
+    expect(await h.run(["--json", "--", "--help"])).toBe(0);
+    const result = JSON.parse(h.out.join(""));
+    expect(result.title).toBe("proxy: --help");
+    expect(result.body.startsWith("--help\n\n## Context")).toBe(true);
+    expect(h.ghCalls).toEqual([]);
+  });
+
+  it('exits 2 when --dry-run appears after "--"', async () => {
+    const h = setup();
+    expect(await h.run(["msg", "--", "--dry-run"])).toBe(2);
+    expect(h.err.join("")).toContain(
+      '--dry-run appeared after "--"; pass flags before "--"',
+    );
+    expect(h.ghCalls).toEqual([]);
+
+    const j = setup();
+    expect(await j.run(["msg", "--json", "--", "--dry-run"])).toBe(2);
+    expect(JSON.parse(j.out.join(""))).toMatchObject({ ok: false });
+  });
+});
+
 describe("feedback with a fake gh on PATH", () => {
   const originalPath = process.env.PATH;
   afterEach(() => {
