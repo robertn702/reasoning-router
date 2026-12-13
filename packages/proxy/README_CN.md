@@ -110,7 +110,7 @@ CLIProxyAPI 会为 Codex Plus、Pro 和 Team 套餐上的 GPT-6 模型透传 `co
 reasoning-router feedback "Setup was confusing" --kind friction
 ```
 
-`robertn702/reasoning-router` 上的 issue 是公开的，因此该命令默认只做预览：它会输出标题、正文、预填的新建 issue 链接和一条 `gh issue create` 命令，并且从不运行 `gh`。使用 `-` 可从标准输入读取消息。添加 `--post` 即可通过 GitHub CLI 提交；未经人工明确确认，智能体不得传入 `--post`。issue 会包含软件包和 Node.js 版本、操作系统以及时间戳，绝不包含环境变量或密钥。所有选项请参阅 `reasoning-router --help`。
+`robertn702/reasoning-router` 上的 issue 是公开的，因此该命令默认只做预览：它会输出标题、正文、预填的新建 issue 链接和一条 `gh issue create` 命令，并且从不运行 `gh`。使用 `-` 可从标准输入读取消息。添加 `--post` 即可通过 GitHub CLI 提交；未经人工明确确认，智能体不得传入 `--post`。上下文部分会记录软件包和 Node.js 版本、操作系统和时间戳；自动收集的上下文元数据绝不会收集环境变量或 API 密钥，但消息、标题和 `--command` 会原样发送，因此提交前请检查这些内容，避免其中包含密钥。所有选项请参阅 `reasoning-router --help`。
 
 ## 许可证
 

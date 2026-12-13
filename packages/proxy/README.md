@@ -138,9 +138,11 @@ Issues on `robertn702/reasoning-router` are public, so the command only
 previews by default: it prints the title, body, a prefilled new-issue URL, and a
 `gh issue create` command, and never runs `gh`. Use `-` to read the message
 from stdin. Add `--post` to submit it with the GitHub CLI; agents must not
-pass `--post` without explicit human confirmation. The issue includes the
-package and Node.js versions, OS, and a timestamp, never environment variables
-or keys. See `reasoning-router --help` for all options.
+pass `--post` without explicit human confirmation. The context section records
+the package and Node.js versions, OS platform, and a timestamp. Automatic
+context metadata never collects environment variables or API keys, so review
+your message, title, and `--command` before posting to keep secrets out. See
+`reasoning-router --help` for all options.
 
 ## License
 

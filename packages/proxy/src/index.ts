@@ -15,6 +15,10 @@ import { loadConfig } from "./config.js";
 import { feedbackHelp, runFeedback } from "./feedback.js";
 import { createAppServer, shutdownAppServer } from "./server.js";
 
+if (process.argv[2] === "feedback") {
+  process.exit(await runFeedback(process.argv.slice(3)));
+}
+
 if (process.argv.includes("--help") || process.argv.includes("-h")) {
   console.log(`Usage: reasoning-router [--help]
        reasoning-router feedback "<message>" [options]
@@ -50,10 +54,6 @@ Environment:
 
 ${feedbackHelp}`);
   process.exit(0);
-}
-
-if (process.argv[2] === "feedback") {
-  process.exit(await runFeedback(process.argv.slice(3)));
 }
 
 if (process.argv.length > 2) {
