@@ -113,6 +113,16 @@ CLIProxyAPI 会为 Codex Plus、Pro 和 Team 套餐上的 GPT-6 模型透传 `co
 
 详情请参阅 [`docs/harnesses/codex.md`](../../docs/harnesses/codex.md)。
 
+## 反馈
+
+可在命令行中起草一个关于该代理的 GitHub issue：
+
+```bash
+reasoning-router feedback "Setup was confusing" --kind friction
+```
+
+`robertn702/reasoning-router` 上的 issue 是公开的，因此该命令默认只做预览：它会输出标题、正文、预填的新建 issue 链接和一条 `gh issue create` 命令，并且从不运行 `gh`。使用 `-` 可从标准输入读取消息。添加 `--post` 即可通过 GitHub CLI 提交；未经人工明确确认，智能体不得传入 `--post`。issue 会包含软件包和 Node.js 版本、操作系统以及时间戳，绝不包含环境变量或密钥。所有选项请参阅 `reasoning-router --help`。
+
 ## 许可证
 
 [MIT](LICENSE)

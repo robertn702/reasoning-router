@@ -13,10 +13,12 @@ import {
   upstreamHostname,
 } from "@reasoning-router/core";
 import { loadConfig } from "./config.js";
+import { feedbackHelp, runFeedback } from "./feedback.js";
 import { createAppServer, shutdownAppServer } from "./server.js";
 
 if (process.argv.includes("--help") || process.argv.includes("-h")) {
   console.log(`Usage: reasoning-router [--help]
+       reasoning-router feedback "<message>" [options]
 
 Start the local adaptive-reasoning Responses and Messages API proxy.
 
@@ -46,8 +48,14 @@ Environment:
   REASONING_ROUTER_UPSTREAM_IDLE_TIMEOUT_MS    Upstream response idle deadline (default: 60000)
   REASONING_ROUTER_EFFORT_CACHE_ENTRIES        Previous-effort cache capacity (default: 256)
   REASONING_ROUTER_EFFORT_CACHE_TTL_MS         Previous-effort expiry (default: 600000)
-  REASONING_ROUTER_SHUTDOWN_GRACE_MS           Drain deadline (default: 30000)`);
+  REASONING_ROUTER_SHUTDOWN_GRACE_MS           Drain deadline (default: 30000)
+
+${feedbackHelp}`);
   process.exit(0);
+}
+
+if (process.argv[2] === "feedback") {
+  process.exit(await runFeedback(process.argv.slice(3)));
 }
 
 if (process.argv.length > 2) {

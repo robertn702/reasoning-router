@@ -105,6 +105,16 @@ CLIProxyAPI는 Codex Plus, Pro, Team 플랜의 GPT-6 모델에 대해 `configura
 
 자세한 내용은 [`docs/harnesses/codex.md`](../../docs/harnesses/codex.md)를 참조하세요.
 
+## 피드백
+
+명령줄에서 프록시에 관한 GitHub 이슈 초안을 작성할 수 있습니다.
+
+```bash
+reasoning-router feedback "Setup was confusing" --kind friction
+```
+
+`robertn702/reasoning-router`의 이슈는 공개되므로 이 명령은 기본적으로 미리보기만 합니다. 제목, 본문, 미리 채워진 새 이슈 URL, `gh issue create` 명령을 출력하며 `gh`는 실행하지 않습니다. 메시지를 표준 입력에서 읽으려면 `-`를 사용하세요. `--post`를 추가하면 GitHub CLI로 제출합니다. 에이전트는 사람의 명시적인 확인 없이 `--post`를 전달해서는 안 됩니다. 이슈에는 패키지와 Node.js 버전, OS, 타임스탬프가 포함되며 환경 변수나 키는 절대 포함되지 않습니다. 모든 옵션은 `reasoning-router --help`를 참조하세요.
+
 ## 라이선스
 
 [MIT](LICENSE)
