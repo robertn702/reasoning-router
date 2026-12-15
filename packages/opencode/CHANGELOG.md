@@ -1,5 +1,21 @@
 # @reasoning-router/opencode
 
+## 0.2.0
+
+### Minor Changes
+
+- 9922771: Add OpenCode plugin `profiles`: named aliases for wrapped models that append
+  profile-specific `instructions` to the classifier's effort question, record
+  `profile` on each `ReasoningDecision`, and reject classifiers that cannot accept
+  instructions. Existing model aliases and their classifier requests are
+  unchanged.
+
+### Patch Changes
+
+- Updated dependencies [9922771]
+  - @reasoning-router/core@0.4.0
+  - @reasoning-router/classifiers@0.9.0
+
 ## 0.1.12
 
 ### Patch Changes
