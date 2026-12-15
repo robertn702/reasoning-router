@@ -88,6 +88,60 @@ describe("Jev classifier", () => {
     expect(JSON.parse(String(sent?.[1]?.body)).model).toBe("jev-latest");
   });
 
+  it("appends profile instructions and records the profile on the decision", async () => {
+    let sent: FetchArgs | undefined;
+    const profileInstructions =
+      "Choose xhigh when the work is UI or front-end.";
+    const { select } = createJevClassifier({
+      apiKey: "k",
+      timeoutMs: 1000,
+      fetch: async (input, init) => {
+        sent = [input, init];
+        return okResponse("xhigh");
+      },
+    });
+    const decision = await select({
+      body: cacheBody("profile"),
+      signal: new AbortController().signal,
+      instructions: profileInstructions,
+      profile: "claude-sonnet-5-5-fullstack",
+    });
+    expect(
+      JSON.parse(String(sent?.[1]?.body)).questions.effort.instructions,
+    ).toBe(
+      `Select the reasoning effort for the next model call.\n\n${profileInstructions}`,
+    );
+    expect(decision).toEqual({
+      effort: "xhigh",
+      profile: "claude-sonnet-5-5-fullstack",
+      classifier: "jev",
+      classifierModel: "jev-latest",
+      classifierLatencyMs: expect.any(Number),
+      classifierAttempts: 1,
+      fallback: null,
+    });
+  });
+
+  it("keeps the default effort question unchanged without profile instructions", async () => {
+    let sent: FetchArgs | undefined;
+    const { select } = createJevClassifier({
+      apiKey: "k",
+      timeoutMs: 1000,
+      fetch: async (input, init) => {
+        sent = [input, init];
+        return okResponse("high");
+      },
+    });
+    const decision = await select({
+      body: cacheBody("existing"),
+      signal: new AbortController().signal,
+    });
+    expect(
+      JSON.parse(String(sent?.[1]?.body)).questions.effort.instructions,
+    ).toBe("Select the reasoning effort for the next model call.");
+    expect(decision).not.toHaveProperty("profile");
+  });
+
   it("returns the validated effort from a successful classification", async () => {
     const seen: FetchArgs[] = [];
     const { select } = createJevClassifier({

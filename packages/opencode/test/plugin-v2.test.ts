@@ -368,6 +368,56 @@ describe("V2 wrap aliases", () => {
       { ...base, [key]: "old" },
       `${key} was removed`,
     ]),
+    [
+      {
+        ...base,
+        profiles: {
+          "my-profile": {
+            model: "claude/claude-sonnet-5-5",
+            instructions: "x",
+          },
+        },
+      },
+      "must be one of the wrap refs",
+    ],
+    [
+      {
+        ...base,
+        profiles: {
+          "claude-sonnet-5-5": {
+            model: "anthropic/claude-opus-5-5",
+            instructions: "x",
+          },
+        },
+      },
+      "conflicts with a registered model name",
+    ],
+    [
+      {
+        ...base,
+        wrap: { anthropic: ["claude/claude-sonnet-5-5"] },
+        profiles: {
+          "my-profile": {
+            model: "claude/claude-sonnet-5-5",
+            instructions: "  ",
+          },
+        },
+      },
+      "instructions must be a nonempty string",
+    ],
+    [
+      {
+        ...base,
+        profiles: {
+          "my-profile": {
+            model: "claude/claude-opus-5-5",
+            instructions: "x",
+            extra: true,
+          },
+        },
+      },
+      "unknown profile option extra",
+    ],
   ];
   it.each(invalidOptions)(
     "rejects invalid setup options %j",
@@ -432,6 +482,157 @@ describe("V2 wrap aliases", () => {
     });
     h.cleanup();
   });
+
+  it("exposes configured profiles with classifier instructions and logs the profile", async () =>
+    withLog(async (path) => {
+      const classifierRequests: any[] = [];
+      const upstreamModels: string[] = [];
+      mockFetch(async (request) => {
+        if (request.url.includes("api.typesafe.ai")) {
+          classifierRequests.push(await request.json());
+          return new Response(
+            JSON.stringify({
+              answers: { effort: { type: "choice", choice: "xhigh" } },
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        }
+        upstreamModels.push((await request.json()).model);
+        return new Response("{}", {
+          headers: { "content-type": "application/json" },
+        });
+      });
+      const instructions =
+        "Choose xhigh when the work is UI or front-end: React components, CSS, layout, screenshots or visual review. Otherwise use normal judgment.";
+      const h = await host({
+        classifier: { provider: "jev", apiKey: "jev" },
+        wrap: { anthropic: ["claude/claude-sonnet-5-5"] },
+        profiles: {
+          "claude-sonnet-5-5-fullstack": {
+            model: "claude/claude-sonnet-5-5",
+            instructions,
+          },
+        },
+        decisionsLogPath: path,
+      });
+      expect(h.registrations[0]!.models.map((model) => model.id)).toContain(
+        "claude-sonnet-5-5-fullstack",
+      );
+      expect([...h.aliases.keys()].sort()).toEqual([
+        "claude-sonnet-5-5",
+        "claude-sonnet-5-5-fullstack",
+      ]);
+      expect(h.aliases.get("claude-sonnet-5-5-fullstack")).toMatchObject({
+        id: "claude-sonnet-5-5-fullstack",
+        modelID: "claude-sonnet-5-5",
+        name: "claude-sonnet-5-5-fullstack",
+      });
+      const request = (model: string) => ({
+        model,
+        messages: [{ role: "user", content: "hi" }],
+      });
+      const send = (eventModel: string) =>
+        h.exchange(request("claude-sonnet-5-5"), {
+          model: eventModel,
+          url: "https://claude.test/v1/messages",
+          headers: { "x-api-key": "tenant" },
+        });
+      await (await send("claude-sonnet-5-5")).response.text();
+      await (await send("claude-sonnet-5-5-fullstack")).response.text();
+      expect(classifierRequests[0].questions.effort.instructions).toBe(
+        "Select the reasoning effort for the next model call.",
+      );
+      expect(classifierRequests[1].questions.effort.instructions).toBe(
+        `Select the reasoning effort for the next model call.\n\n${instructions}`,
+      );
+      expect(upstreamModels).toEqual([
+        "claude-sonnet-5-5",
+        "claude-sonnet-5-5",
+      ]);
+      await vi.waitFor(async () =>
+        expect((await decisions(path)).length).toBe(2),
+      );
+      const logged = await decisions(path);
+      expect(logged[0]).not.toHaveProperty("profile");
+      expect(logged[1]).toMatchObject({
+        profile: "claude-sonnet-5-5-fullstack",
+        model: "claude-sonnet-5-5",
+        effort: "xhigh",
+      });
+      h.reload();
+      expect([...h.aliases.keys()].sort()).toEqual([
+        "claude-sonnet-5-5",
+        "claude-sonnet-5-5-fullstack",
+      ]);
+      expect(h.aliases.get("claude-sonnet-5-5-fullstack")).toMatchObject({
+        modelID: "claude-sonnet-5-5",
+      });
+      h.cleanup();
+    }));
+
+  it("rejects profile aliases when the source ref fails resolution", async () => {
+    const h = await host({
+      ...base,
+      wrap: { anthropic: ["absent/claude-sonnet-5-5"] },
+      profiles: {
+        "claude-sonnet-5-5-fullstack": {
+          model: "absent/claude-sonnet-5-5",
+          instructions: "Choose xhigh for UI work.",
+        },
+      },
+    });
+    await expect(
+      h.exchange(
+        {
+          model: "claude-sonnet-5-5",
+          messages: [{ role: "user", content: "hi" }],
+        },
+        { model: "claude-sonnet-5-5-fullstack" },
+      ),
+    ).rejects.toThrow("source model absent/claude-sonnet-5-5 not found");
+    h.cleanup();
+  });
+
+  it("records a profile without classifier instructions when fixedEffort is set", async () =>
+    withLog(async (path) => {
+      const fetcher = mockFetch(async () => new Response("{}"));
+      const h = await host({
+        fixedEffort: "high",
+        wrap: { anthropic: ["claude/claude-sonnet-5-5"] },
+        profiles: {
+          "claude-sonnet-5-5-fullstack": {
+            model: "claude/claude-sonnet-5-5",
+            instructions: "Choose xhigh for UI work.",
+          },
+        },
+        decisionsLogPath: path,
+      });
+      await (
+        await h.exchange(
+          {
+            model: "claude-sonnet-5-5",
+            messages: [{ role: "user", content: "hi" }],
+          },
+          {
+            model: "claude-sonnet-5-5-fullstack",
+            url: "https://claude.test/v1/messages",
+            headers: { "x-api-key": "tenant" },
+          },
+        )
+      ).response.text();
+      expect(
+        fetcher.mock.calls.some(([input]) =>
+          String(input).includes("api.typesafe.ai"),
+        ),
+      ).toBe(false);
+      expect((await decisions(path))[0]).toMatchObject({
+        profile: "claude-sonnet-5-5-fullstack",
+        model: "claude-sonnet-5-5",
+        effort: "high",
+        fallback: null,
+      });
+      h.cleanup();
+    }));
 
   const capabilities = (input: string[]) => ({
     tools: true,

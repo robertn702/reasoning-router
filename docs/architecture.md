@@ -277,6 +277,15 @@ These are reversible:
 - **SGLang is its own `sglang` preset** with Laya's connection rules. Its
   default base URL is SGLang's `http://127.0.0.1:30000`. SGLang requires a
   `model` it otherwise ignores, so an unset `model` is sent as `default`.
+- **Profile instructions are classifier-only and per request.** The OpenCode
+  plugin's `profiles` option maps a profile name and wrapped-model ref to an
+  extra `reasoning-router/<name>` alias. Core passes the profile's
+  instructions and name through the selector; classifiers that send a prompt
+  advertise `supportsInstructions` and append the instructions to the effort
+  question, and a classifier without that capability rejects the configuration.
+  Decision events record the profile name, while instructions stay unlogged and
+  never reach upstream generation. Existing aliases send the same classifier
+  requests as before, and the previous-effort cache key isolates profiles.
 
 ## Open questions
 

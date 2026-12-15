@@ -191,6 +191,12 @@ try {
           openai: ["gw/gpt-6-astra", "gw/gpt-6-luna", "openai/gpt-6-sol"],
           anthropic: ["anthropic/claude-opus-5-5"],
         },
+        profiles: {
+          "gpt-6-astra-fullstack": {
+            model: "gw/gpt-6-astra",
+            instructions: "Choose xhigh when the work is UI or front-end.",
+          },
+        },
         decisionsLogPath,
       },
     },
@@ -322,6 +328,21 @@ try {
     assert.equal(request.headers.authorization, "Bearer fake-upstream-key");
   }
 
+  // A configured profile is exposed as its own alias and appends its instructions.
+  const profiled = await opencodeRun("gpt-6-astra-fullstack");
+  assert.ok(profiled.length > 0, "profile alias sent no request");
+  assert.match(
+    observed.jev.body.questions.effort.instructions,
+    /Choose xhigh when the work is UI or front-end\.$/,
+  );
+  for (const request of profiled) {
+    assert.equal(request.body.model, "gpt-6-astra");
+    if (
+      request.body.input?.some((item) => item.type === "configuration_update")
+    )
+      assert.equal(request.body.input.at(-2)?.reasoning?.effort, "high");
+  }
+
   // The built-in provider supplies its integration credential, without an alias key.
   const overridden = await opencodeRun("gpt-6-sol");
   assert.ok(
@@ -435,6 +456,19 @@ try {
     assert.equal(decision.input_tokens, 1);
     assert.equal(decision.output_tokens, 1);
   }
+  const profiledDecisions = events.filter((event) => "profile" in event);
+  assert.ok(profiledDecisions.length > 0, "profile decisions were not logged");
+  assert.ok(
+    profiledDecisions.every(
+      (event) =>
+        event.profile === "gpt-6-astra-fullstack" &&
+        event.model === "gpt-6-astra",
+    ),
+  );
+  assert.ok(
+    events.some((event) => !("profile" in event)),
+    "base model decisions must not record a profile",
+  );
   const log = decisions.join("\n");
   assert.ok(
     !/fake-upstream-key|fake-user-key|fake-jev-key|Reply with smoke/.test(log),

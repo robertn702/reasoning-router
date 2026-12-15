@@ -18,6 +18,8 @@ export interface EffortDecision {
   classifier?: string;
   /** The classifier's requested model ID, when it has one. */
   classifierModel?: string;
+  /** Profile name, when the model alias is a configured profile. */
+  profile?: string;
   classifierLatencyMs: number;
   fallback:
     | "classifier_timeout"
@@ -44,6 +46,10 @@ export type EffortSelector = (args: {
   signal: AbortSignal;
   cacheScope?: string;
   cacheKey?: string | null;
+  /** Profile-specific instructions for the classifier. */
+  instructions?: string;
+  /** Profile name recorded on the decision. */
+  profile?: string;
 }) => Promise<EffortDecision>;
 
 export interface RouterOptions {
@@ -59,6 +65,8 @@ export interface RouterRequest {
   session?: string | null;
   turnId?: string | null;
   cacheScope?: string;
+  /** Profile-specific classifier instructions and name for this request. */
+  profile?: { name: string; instructions: string };
 }
 
 export interface PreparedRequest {
@@ -97,6 +105,12 @@ export class ResponsesRouter {
         cacheKey:
           adapter.cacheKey(body) ??
           (model.provider === "anthropic" ? (request.session ?? null) : null),
+        ...(request.profile === undefined
+          ? {}
+          : {
+              instructions: request.profile.instructions,
+              profile: request.profile.name,
+            }),
       });
     } catch (error) {
       if (request.signal.aborted) return null;
@@ -108,6 +122,9 @@ export class ResponsesRouter {
             outboundEffort: "",
             classifier: error.classifier,
             classifierModel: error.classifierModel,
+            ...(request.profile === undefined
+              ? {}
+              : { profile: request.profile.name }),
             classifierLatencyMs: error.latencyMs,
             classifierAttempts: error.attempts,
             fallback: null,
@@ -166,6 +183,9 @@ export class ResponsesRouter {
             outboundEffort: decision.effort,
             classifier: decision.classifier,
             classifierModel: decision.classifierModel,
+            ...(decision.profile === undefined
+              ? {}
+              : { profile: decision.profile }),
             classifierLatencyMs: decision.classifierLatencyMs,
             fallback: decision.fallback,
             classifierErrorCategory: decision.classifierErrorCategory,

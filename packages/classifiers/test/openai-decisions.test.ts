@@ -124,6 +124,41 @@ describe("OpenAI Decisions classifier", () => {
     ).not.toContain("none");
   });
 
+  it("appends profile instructions to the effort question and records the profile", async () => {
+    let sent: RequestInit | undefined;
+    const profileInstructions =
+      "Choose xhigh when the work is UI or front-end.";
+    const result = await select(async (_url, init) => {
+      sent = init;
+      return decision([choice("xhigh")]);
+    })({
+      ...args(),
+      instructions: profileInstructions,
+      profile: "claude-sonnet-5-5-fullstack",
+    });
+    const body = JSON.parse(String(sent?.body));
+    expect(body.questions[0].instructions).toBe(
+      `The input is a JSON summary of a coding agent's conversation. Select the reasoning effort for the agent's next model call.\n\n${profileInstructions}`,
+    );
+    expect(result).toMatchObject({
+      effort: "xhigh",
+      profile: "claude-sonnet-5-5-fullstack",
+      fallback: null,
+    });
+  });
+
+  it("keeps the default effort question unchanged without profile instructions", async () => {
+    let sent: RequestInit | undefined;
+    await select(async (_url, init) => {
+      sent = init;
+      return decision([choice("low")]);
+    })(args());
+    const body = JSON.parse(String(sent?.body));
+    expect(body.questions[0].instructions).toBe(
+      "The input is a JSON summary of a coding agent's conversation. Select the reasoning effort for the agent's next model call.",
+    );
+  });
+
   it("matches the answer by name, not position", async () => {
     const result = await decide(() =>
       decision([

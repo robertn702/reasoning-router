@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { type Classifier, createStateSelector } from "../src/classifier.js";
+import {
+  type Classifier,
+  createConfiguredSelector,
+  createStateSelector,
+} from "../src/classifier.js";
 import { buildConversationClassifierState } from "../src/conversation.js";
 import { modelsFor } from "../src/models.js";
 import { anthropicWire } from "../src/wire-anthropic.js";
@@ -200,6 +204,53 @@ describe("createStateSelector", () => {
       fallbackMode: "error",
     })({ ...args, cacheKey: null }).catch((caught) => caught);
     expect(error.classifierModel).toBeUndefined();
+  });
+
+  it("rejects classifiers that cannot accept profile instructions", () => {
+    expect(() =>
+      createConfiguredSelector(
+        { provider: "fake" },
+        [{ name: "fake", create: () => failing }],
+        { requiresInstructions: true },
+      ),
+    ).toThrow(/does not support profile instructions/);
+    expect(() =>
+      createConfiguredSelector(
+        { provider: "fake" },
+        [
+          {
+            name: "fake",
+            create: () => ({ ...failing, supportsInstructions: true }),
+          },
+        ],
+        { requiresInstructions: true },
+      ),
+    ).not.toThrow();
+  });
+
+  it("passes profile instructions to the classifier and records the profile", async () => {
+    let received: unknown;
+    const select = createStateSelector({
+      classifier: {
+        ...working,
+        supportsInstructions: true,
+        classify: async (request) => {
+          received = request;
+          return "xhigh";
+        },
+      },
+      timeoutMs: 1000,
+    });
+    const decision = await select({
+      ...args,
+      cacheKey: null,
+      instructions: "Choose xhigh for UI work.",
+      profile: "fullstack",
+    });
+    expect(received).toMatchObject({
+      instructions: "Choose xhigh for UI work.",
+    });
+    expect(decision).toMatchObject({ effort: "xhigh", profile: "fullstack" });
   });
 
   it("caches successful efforts only under a cache key", async () => {

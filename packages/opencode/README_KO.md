@@ -28,7 +28,30 @@
 }
 ```
 
-플러그인은 `wrap`에 나열된 소스 모델(`provider/model` 참조로 이루어진 `openai` 및/또는 `anthropic` 배열)에 대해서만 `reasoning-router/<profile>` 별칭을 등록합니다. 소스 모델 자체는 건드리지 않습니다. 별칭으로 가는 각 기본(primary) 요청은 한 번 분류되며, 분류기가 실패하면 요청은 폴백 추론 수준(기본값 `high`)으로 계속됩니다. `decisionsLogPath`를 지정하면, 라우팅된 각 요청이 결정을 내린 `classifier`를 기록하는, 메타데이터만 담은 `ReasoningDecision` 이벤트를 추가합니다.
+플러그인은 `wrap`에 나열된 소스 모델(`provider/model` 참조로 이루어진 `openai` 및/또는 `anthropic` 배열)에 대해서만 `reasoning-router/<model>` 별칭을 등록합니다. 소스 모델 자체는 건드리지 않습니다. 별칭으로 가는 각 기본(primary) 요청은 한 번 분류되며, 분류기가 실패하면 요청은 폴백 추론 수준(기본값 `high`)으로 계속됩니다. `decisionsLogPath`를 지정하면, 라우팅된 각 요청이 결정을 내린 `classifier`를 기록하는, 메타데이터만 담은 `ReasoningDecision` 이벤트를 추가합니다.
+
+<a id="profiles"></a>
+## 프로필
+
+에이전트별로 분류기에 지침을 주되 래핑된 모델이나 다른 별칭은 바꾸지 않으려면 프로필을 추가하세요. 프로필은 래핑된 모델을 추가 `reasoning-router/<name>` 별칭으로 노출하고, `instructions`를 분류기의 추론 수준 질문 뒤에 추가합니다:
+
+```jsonc
+{
+  "plugins": [{ "package": "@reasoning-router/opencode", "options": {
+    "classifier": { "provider": "jev", "apiKey": "{env:REASONING_ROUTER_CLASSIFIER_API_KEY}" },
+    "wrap": { "anthropic": ["anthropic/claude-sonnet-5-5"] },
+    "profiles": {
+      "claude-sonnet-5-5-fullstack": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "instructions": "Choose xhigh when the work is UI or front-end: React components, CSS, layout, screenshots or visual review. Otherwise use normal judgment."
+      }
+    }
+  }}],
+  "model": "reasoning-router/claude-sonnet-5-5-fullstack"
+}
+```
+
+`profiles.<name>.model`은 `wrap` 참조 중 하나여야 합니다. 프로필 이름은 `reasoning-router/<name>`으로 제공되므로 슬래시나 공백을 포함할 수 없고 등록된 모델 ID와 같을 수 없습니다. 프로필은 분류기 지침만 바꿉니다. 업스트림 모델과 요청은 래핑된 모델과 같습니다. 프로필을 사용하면 각 `ReasoningDecision` 이벤트가 프로필 이름을 `profile`로 기록합니다. 지침을 받을 수 없는 분류기는 설정 오류로 프로필 옵션을 거부합니다. `fixedEffort`를 사용하면 분류기를 호출하지 않으므로 프로필 지침은 적용되지 않습니다.
 
 OpenAI Decisions(공개 베타)를 사용하려면 `classifier` 블록을 다음으로 바꾸세요.
 
@@ -49,6 +72,7 @@ OpenAI Decisions(공개 베타)를 사용하려면 `classifier` 블록을 다음
 | `classifier.model` | `REASONING_ROUTER_CLASSIFIER_MODEL` 환경 변수 | 분류기 모델. 필요로 하는 제공자용. |
 | `classifier.timeoutMs` | `4000` | 재시도를 포함한 전체 분류 시간 예산. |
 | `wrap` | 없음 | `openai`/`anthropic` 소스 참조로 이루어진, 비어 있지 않은 필수 객체. |
+| `profiles` | 없음 | 분류기 지침이 있는 이름 지정 별칭([프로필](#profiles) 참조). |
 | `decisionsLogPath` | 꺼짐 | `ReasoningDecision` JSONL의 절대 경로. |
 | `baseEffort` | 프로필 기본값 | 응답이 보고하는 요청 단위 추론 수준. |
 | `fixedEffort` | 없음 | 분류기를 건너뛰고 항상 이 추론 수준을 사용. |
