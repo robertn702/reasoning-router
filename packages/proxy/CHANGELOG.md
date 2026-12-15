@@ -1,5 +1,13 @@
 # @reasoning-router/proxy
 
+## 0.1.12
+
+### Patch Changes
+
+- Updated dependencies [9922771]
+  - @reasoning-router/core@0.4.0
+  - @reasoning-router/classifiers@0.9.0
+
 ## 0.1.11
 
 ### Patch Changes
