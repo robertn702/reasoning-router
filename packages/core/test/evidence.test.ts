@@ -68,6 +68,28 @@ describe("local decision telemetry", () => {
     expect(formatDecisionEvent(without)).not.toContain("classifier_model");
   });
 
+  it("records a profile only when supplied", () => {
+    const base = {
+      requestId: "test-id",
+      outboundModel: "claude-sonnet-5-5",
+      outboundEffort: "xhigh",
+      classifierLatencyMs: 1,
+      fallback: null,
+      outcome: "completed",
+    };
+    const withProfile = buildEvidence({
+      ...base,
+      profile: "claude-sonnet-5-5-fullstack",
+    });
+    expect(withProfile.profile).toBe("claude-sonnet-5-5-fullstack");
+    expect(JSON.parse(formatDecisionEvent(withProfile)).profile).toBe(
+      "claude-sonnet-5-5-fullstack",
+    );
+    const without = buildEvidence(base);
+    expect(without).not.toHaveProperty("profile");
+    expect(formatDecisionEvent(without)).not.toContain('"profile"');
+  });
+
   it("allows only fixed classifier error categories", () => {
     const base = {
       requestId: "test-id",

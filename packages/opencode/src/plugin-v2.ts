@@ -17,6 +17,7 @@ import {
   createPluginRuntime,
   type Exchange,
   PluginRequestError,
+  profilesOptionsSchema,
   SESSION,
   TURN,
   valid,
@@ -49,6 +50,12 @@ type Alias = {
   providerID: string;
   integrationID: string;
   authHeader: "authorization" | "x-api-key";
+  profile?: { name: string; instructions: string };
+};
+type ProfileAlias = {
+  name: string;
+  instructions: string;
+  ref: string;
 };
 
 export const PROVIDER_ID = "reasoning-router";
@@ -106,13 +113,15 @@ const wrapOptionsSchema = z.object({
       },
     )
     .refine((wrap) => wrap.openai || wrap.anthropic, WRAP),
+  profiles: profilesOptionsSchema,
 });
 
-function parseWrap(
-  options: unknown,
-): { group: Provider; providerID: string; modelID: string; ref: string }[] {
-  const { wrap } = parseConfig(wrapOptionsSchema, options);
-  return (["openai", "anthropic"] as const).flatMap((group) =>
+function parseWrap(options: unknown): {
+  refs: { group: Provider; providerID: string; modelID: string; ref: string }[];
+  profiles: ProfileAlias[];
+} {
+  const { wrap, profiles = {} } = parseConfig(wrapOptionsSchema, options);
+  const refs = (["openai", "anthropic"] as const).flatMap((group) =>
     (wrap[group] ?? []).map((ref) => {
       const slash = ref.indexOf("/");
       return {
@@ -123,10 +132,42 @@ function parseWrap(
       };
     }),
   );
+  const refSet = new Set(refs.map((ref) => ref.ref));
+  const aliases = Object.entries(profiles).map(([name, profile]) => {
+    if (MODELS.some((model) => model.id === name))
+      throw new Error(
+        `reasoning-router: profile ${name} conflicts with a registered model name`,
+      );
+    if (!refSet.has(profile.model))
+      throw new Error(
+        `reasoning-router: profiles.${name}.model must be one of the wrap refs`,
+      );
+    return { name, instructions: profile.instructions, ref: profile.model };
+  });
+  return { refs, profiles: aliases };
 }
 
+const placeholderModel = (id: string, group: Provider): ModelInput => ({
+  id: toID<ModelID>(id),
+  modelID: toID<ModelID>(id),
+  providerID: toID<ProviderID>(PROVIDER_ID),
+  name: id,
+  package: PACKAGES[group],
+  settings: { baseURL: "http://127.0.0.1:1/v1" },
+  // Text only until ctx.model.transform copies the source's capabilities,
+  // so OpenCode never sends an attachment the source may not accept.
+  capabilities: { tools: true, input: ["text"], output: ["text"] },
+  variants: [],
+  time: { released: 0 },
+  cost: [],
+  status: "active",
+  enabled: true,
+  limit: { context: 200_000, output: 32_000 },
+});
+
 export async function setupV2(ctx: Host): Promise<() => void> {
-  const refs = parseWrap(ctx.options);
+  const { refs, profiles } = parseWrap(ctx.options);
+  const refsByRef = new Map(refs.map((ref) => [ref.ref, ref]));
   const runtime = createPluginRuntime(ctx.options);
   const exchanges = new WeakMap<Request, Exchange>();
   let aliases = new Map<string, Alias>();
@@ -134,26 +175,15 @@ export async function setupV2(ctx: Host): Promise<() => void> {
 
   await ctx.provider.transform((editor) => {
     const models = [...new Set(refs.map((ref) => ref.group))].flatMap((group) =>
-      modelsFor(group).map(
-        (profile): ModelInput => ({
-          id: toID<ModelID>(profile.id),
-          modelID: toID<ModelID>(profile.id),
-          providerID: toID<ProviderID>(PROVIDER_ID),
-          name: profile.name,
-          package: PACKAGES[group],
-          settings: { baseURL: "http://127.0.0.1:1/v1" },
-          // Text only until ctx.model.transform copies the source's capabilities,
-          // so OpenCode never sends an attachment the source may not accept.
-          capabilities: { tools: true, input: ["text"], output: ["text"] },
-          variants: [],
-          time: { released: 0 },
-          cost: [],
-          status: "active",
-          enabled: true,
-          limit: { context: 200_000, output: 32_000 },
-        }),
-      ),
+      modelsFor(group).map((profile) => {
+        const placeholder = placeholderModel(profile.id, group);
+        return { ...placeholder, name: profile.name };
+      }),
     );
+    for (const profile of profiles)
+      models.push(
+        placeholderModel(profile.name, refsByRef.get(profile.ref)!.group),
+      );
     editor.add({
       info: {
         id: toID<ProviderID>(PROVIDER_ID),
@@ -196,40 +226,63 @@ export async function setupV2(ctx: Host): Promise<() => void> {
       if (!profile) continue;
       const id = profile.id;
       if (next.has(id)) continue;
+      const integrationID = provider?.integrationID ?? providerID;
+      const authHeader: Alias["authHeader"] =
+        group === "openai" ? "authorization" : "x-api-key";
       next.set(id, {
         group,
         providerID,
-        integrationID: provider?.integrationID ?? providerID,
-        authHeader: group === "openai" ? "authorization" : "x-api-key",
+        integrationID,
+        authHeader,
       });
       if (error) continue;
       const resolved = provider!;
       const settings = { ...resolved.settings, ...source!.settings };
       delete settings.transport;
-      editor.update(PROVIDER_ID, id, (alias) =>
-        Object.assign(alias, {
-          ...source,
-          id,
-          modelID: apiID,
-          providerID: PROVIDER_ID,
-          package: source!.package ?? resolved.package,
-          name: profile!.name,
-          capabilities: {
-            ...source!.capabilities,
-            input: [...source!.capabilities.input],
-            output: [...source!.capabilities.output],
+      const applyAlias = (aliasID: string, name: string) =>
+        editor.update(PROVIDER_ID, aliasID, (alias) =>
+          Object.assign(alias, {
+            ...source,
+            id: aliasID,
+            modelID: apiID,
+            providerID: PROVIDER_ID,
+            package: source!.package ?? resolved.package,
+            name,
+            capabilities: {
+              ...source!.capabilities,
+              input: [...source!.capabilities.input],
+              output: [...source!.capabilities.output],
+            },
+            transport: "http",
+            settings,
+            headers: { ...resolved.headers, ...source!.headers },
+            body: { ...resolved.body, ...source!.body },
+            variants: [],
+          }),
+        );
+      applyAlias(id, profile!.name);
+      for (const definition of profiles.filter(
+        (candidate) => candidate.ref === ref,
+      )) {
+        next.set(definition.name, {
+          group,
+          providerID,
+          integrationID,
+          authHeader,
+          profile: {
+            name: definition.name,
+            instructions: definition.instructions,
           },
-          transport: "http",
-          settings,
-          headers: { ...resolved.headers, ...source!.headers },
-          body: { ...resolved.body, ...source!.body },
-          variants: [],
-        }),
-      );
+        });
+        applyAlias(definition.name, definition.name);
+      }
     }
     if (!errors.length)
-      for (const profile of MODELS)
-        if (!next.has(profile.id)) editor.remove(PROVIDER_ID, profile.id);
+      for (const id of [
+        ...MODELS.map((model) => model.id),
+        ...profiles.map((profile) => profile.name),
+      ])
+        if (!next.has(id)) editor.remove(PROVIDER_ID, id);
     aliases = next;
     validationError = errors.length ? errors.join("; ") : undefined;
   });
@@ -285,6 +338,7 @@ export async function setupV2(ctx: Host): Promise<() => void> {
             randomUUID(),
         },
         alias.group,
+        alias.profile,
       );
     } catch (cause) {
       throw rejection(cause);

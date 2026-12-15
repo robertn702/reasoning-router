@@ -31,9 +31,32 @@
 ```
 
 插件只为 `wrap` 中列出的源模型（`openai` 和/或 `anthropic` 数组，元素为 `provider/model` 引用）注册
-`reasoning-router/<profile>` 别名。源模型本身保持不变。对别名发出的每个主请求都会进行一次分类；
+`reasoning-router/<model>` 别名。源模型本身保持不变。对别名发出的每个主请求都会进行一次分类；
 如果分类器失败，请求会以回退强度（默认为 `high`）继续。设置 `decisionsLogPath` 后，每个被路由的请求都会追加一条
 仅含元数据的 `ReasoningDecision` 事件，其中记录了做出决策的 `classifier`。
+
+<a id="profiles"></a>
+## 配置档
+
+要为某个 agent 引导分类器，同时不改变被包装的模型或其他别名，可以添加一个配置档。配置档会以额外的 `reasoning-router/<name>` 别名暴露一个被包装的模型，并把它的 `instructions` 追加到分类器的强度问题上：
+
+```jsonc
+{
+  "plugins": [{ "package": "@reasoning-router/opencode", "options": {
+    "classifier": { "provider": "jev", "apiKey": "{env:REASONING_ROUTER_CLASSIFIER_API_KEY}" },
+    "wrap": { "anthropic": ["anthropic/claude-sonnet-5-5"] },
+    "profiles": {
+      "claude-sonnet-5-5-fullstack": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "instructions": "Choose xhigh when the work is UI or front-end: React components, CSS, layout, screenshots or visual review. Otherwise use normal judgment."
+      }
+    }
+  }}],
+  "model": "reasoning-router/claude-sonnet-5-5-fullstack"
+}
+```
+
+`profiles.<name>.model` 必须是 `wrap` 中的引用之一。配置档名称以 `reasoning-router/<name>` 提供，因此不能包含斜杠或空白，也不能与已注册的模型 ID 相同。配置档只改变分类器指令；上游模型和请求与被包装模型相同。使用配置档时，每条 `ReasoningDecision` 事件都会将该配置档名称记录为 `profile`。无法接受指令的分类器会以配置错误拒绝该配置档选项。使用 `fixedEffort` 时不会调用分类器，因此配置档指令不会生效。
 
 对于 OpenAI Decisions（公开测试版），请将 `classifier` 块替换为：
 
@@ -54,6 +77,7 @@
 | `classifier.model` | `REASONING_ROUTER_CLASSIFIER_MODEL` 环境变量 | 分类器模型，适用于需要它的提供方。 |
 | `classifier.timeoutMs` | `4000` | 分类的总预算，含重试。 |
 | `wrap` | 无 | 必填的非空对象，包含 `openai`/`anthropic` 源引用。 |
+| `profiles` | 无 | 带有分类器指令的命名别名（参见[配置档](#profiles)）。 |
 | `decisionsLogPath` | 关闭 | `ReasoningDecision` JSONL 的绝对路径。 |
 | `baseEffort` | 配置档默认值 | 响应中报告的请求级强度。 |
 | `fixedEffort` | 无 | 跳过分类器，始终使用此强度。 |

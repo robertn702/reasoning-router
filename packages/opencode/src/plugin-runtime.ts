@@ -31,6 +31,39 @@ const positiveInteger = (name: string, fallback: number) => {
 const optionalString = (name: string) =>
   z.string(`${name} must be a string`).optional();
 const TIMEOUT = "timeoutMs must be a positive integer";
+const PROFILE_NAME =
+  "reasoning-router: profile names must be nonempty and contain no slashes or whitespace";
+const PROFILE_MODEL =
+  "reasoning-router: profiles.<name>.model must be a provider/model wrap ref";
+const PROFILE_INSTRUCTIONS =
+  "reasoning-router: profiles.<name>.instructions must be a nonempty string";
+
+export const profilesOptionsSchema = z
+  .record(
+    z.string(PROFILE_NAME).regex(/^[^/\s]+$/, PROFILE_NAME),
+    z.strictObject(
+      {
+        model: z
+          .string(PROFILE_MODEL)
+          .regex(/^[^/\s]+\/[^/\s]+$/, PROFILE_MODEL),
+        instructions: z
+          .string(PROFILE_INSTRUCTIONS)
+          .trim()
+          .min(1, PROFILE_INSTRUCTIONS),
+      },
+      {
+        error: (issue) =>
+          issue.code === "unrecognized_keys"
+            ? `reasoning-router: unknown profile option ${issue.keys.join(", ")}`
+            : "reasoning-router: each profile must be an object with model and instructions",
+      },
+    ),
+    "reasoning-router: profiles must be an object",
+  )
+  .optional();
+export type ProfileOptions = NonNullable<
+  z.output<typeof profilesOptionsSchema>
+>[string];
 
 const pluginOptionsSchema = z.object({
   ...classificationPolicySchema.shape,
@@ -56,6 +89,7 @@ const pluginOptionsSchema = z.object({
   maxInFlight: positiveInteger("maxInFlight", 32),
   upstreamHeaderTimeoutMs: positiveInteger("upstreamHeaderTimeoutMs", 10_000),
   upstreamIdleTimeoutMs: positiveInteger("upstreamIdleTimeoutMs", 60_000),
+  profiles: profilesOptionsSchema,
   decisionsLogPath: z
     .string("decisionsLogPath must be an absolute path")
     .optional(),
@@ -106,6 +140,7 @@ export interface PluginRuntime {
     request: Request,
     correlation: Correlation,
     group?: Provider,
+    profile?: { name: string; instructions: string },
   ): Promise<Exchange>;
   dispose(): void;
 }
@@ -188,30 +223,28 @@ async function boundedBody(
   return output;
 }
 
-function classifierSelector({
-  classifier,
-  maxRetries,
-  fallbackMode,
-  fallbackEffort,
-}: PluginConfig): EffortSelector {
+function classifierSelector(
+  { classifier, maxRetries, fallbackMode, fallbackEffort }: PluginConfig,
+  requireInstructions: boolean,
+): EffortSelector {
   const env = process.env;
-  return createConfiguredSelector(
-    {
-      ...classifier,
-      provider:
-        classifier.provider ?? (env.REASONING_ROUTER_CLASSIFIER || "jev"),
-      apiKey: classifier.apiKey ?? env.REASONING_ROUTER_CLASSIFIER_API_KEY,
-      baseUrl: classifier.baseUrl ?? env.REASONING_ROUTER_CLASSIFIER_BASE_URL,
-      accountId:
-        classifier.accountId ??
-        (env.REASONING_ROUTER_CLASSIFIER_ACCOUNT_ID || undefined),
-      model:
-        classifier.model ??
-        (env.REASONING_ROUTER_CLASSIFIER_MODEL || undefined),
-    },
-    classifierProviders,
-    { maxRetries, fallbackMode, fallbackEffort },
-  );
+  const resolved = {
+    ...classifier,
+    provider: classifier.provider ?? (env.REASONING_ROUTER_CLASSIFIER || "jev"),
+    apiKey: classifier.apiKey ?? env.REASONING_ROUTER_CLASSIFIER_API_KEY,
+    baseUrl: classifier.baseUrl ?? env.REASONING_ROUTER_CLASSIFIER_BASE_URL,
+    accountId:
+      classifier.accountId ??
+      (env.REASONING_ROUTER_CLASSIFIER_ACCOUNT_ID || undefined),
+    model:
+      classifier.model ?? (env.REASONING_ROUTER_CLASSIFIER_MODEL || undefined),
+  };
+  return createConfiguredSelector(resolved, classifierProviders, {
+    maxRetries,
+    fallbackMode,
+    fallbackEffort,
+    requiresInstructions: requireInstructions,
+  });
 }
 
 /** Per-plugin-instance state, validation, classifier selection, rewrite, and usage observation. */
@@ -226,11 +259,14 @@ export function createPluginRuntime(options: unknown): PluginRuntime {
     upstreamHeaderTimeoutMs: headerTimeoutMs,
     upstreamIdleTimeoutMs: idleTimeoutMs,
   } = config;
+  const hasProfiles =
+    config.profiles !== undefined && Object.keys(config.profiles).length > 0;
   const selectEffort: EffortSelector =
     fixedEffort === undefined
-      ? classifierSelector(config)
-      : async () => ({
+      ? classifierSelector(config, hasProfiles)
+      : async ({ profile }) => ({
           effort: fixedEffort,
+          ...(profile === undefined ? {} : { profile }),
           classifierLatencyMs: 0,
           fallback: null,
         });
@@ -257,6 +293,7 @@ export function createPluginRuntime(options: unknown): PluginRuntime {
     request: Request,
     correlation: Correlation,
     group?: Provider,
+    profile?: { name: string; instructions: string },
   ): Promise<Exchange> {
     if (disposed)
       throw new PluginRequestError(
@@ -379,6 +416,7 @@ export function createPluginRuntime(options: unknown): PluginRuntime {
         session,
         turnId,
         cacheScope: hash(credential),
+        ...(profile === undefined ? {} : { profile }),
         scope:
           session || lineageKey
             ? [

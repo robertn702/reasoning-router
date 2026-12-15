@@ -103,6 +103,14 @@ export async function postJson(request: {
  * and `questions`): one `effort` choice over the target model's supported
  * efforts, answered at `answers.effort.choice`.
  */
+export const SYSTEM_ONE_INSTRUCTIONS =
+  "Select the reasoning effort for the next model call.";
+
+/** Appends profile instructions to the base effort question. */
+export function withInstructions(base: string, instructions?: string): string {
+  return instructions === undefined ? base : `${base}\n\n${instructions}`;
+}
+
 export function createSystemOneClassifier(options: {
   name: string;
   url: string;
@@ -119,11 +127,12 @@ export function createSystemOneClassifier(options: {
   return {
     name: options.name,
     model: options.model,
+    supportsInstructions: true,
     errorCategory: (error) =>
       error instanceof ClassifierRequestError ? error.category : "unknown",
     retryAfterMs: (error) =>
       error instanceof ClassifierRequestError ? error.retryAfterMs : undefined,
-    async classify({ state, model, signal }) {
+    async classify({ state, model, signal, instructions }) {
       const body = await postJson({
         fetch: options.fetch,
         url: options.url,
@@ -136,8 +145,10 @@ export function createSystemOneClassifier(options: {
           questions: {
             effort: {
               type: "choice",
-              instructions:
-                "Select the reasoning effort for the next model call.",
+              instructions: withInstructions(
+                SYSTEM_ONE_INSTRUCTIONS,
+                instructions,
+              ),
               criteria: Object.fromEntries(
                 model.supportedEfforts.map((effort) => [
                   effort,

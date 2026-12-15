@@ -35,13 +35,45 @@ Ported from
 }
 ```
 
-The plugin registers `reasoning-router/<profile>` aliases only for the source
+The plugin registers `reasoning-router/<model>` aliases only for the source
 models listed in `wrap` (`openai` and/or `anthropic` arrays of
 `provider/model` refs). Source models are left untouched. Each primary request
 to an alias gets one classification; if the classifier fails, the request
 continues at the fallback effort (`high` by default). With
 `decisionsLogPath`, each routed request appends a metadata-only
 `ReasoningDecision` event that records the deciding `classifier`.
+
+## Profiles
+
+To guide the classifier for one agent without changing the wrapped model or
+other aliases, add a profile. A profile exposes a wrapped model under an extra
+`reasoning-router/<name>` alias and appends its `instructions` to the
+classifier's effort question:
+
+```jsonc
+{
+  "plugins": [{ "package": "@reasoning-router/opencode", "options": {
+    "classifier": { "provider": "jev", "apiKey": "{env:REASONING_ROUTER_CLASSIFIER_API_KEY}" },
+    "wrap": { "anthropic": ["anthropic/claude-sonnet-5-5"] },
+    "profiles": {
+      "claude-sonnet-5-5-fullstack": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "instructions": "Choose xhigh when the work is UI or front-end: React components, CSS, layout, screenshots or visual review. Otherwise use normal judgment."
+      }
+    }
+  }}],
+  "model": "reasoning-router/claude-sonnet-5-5-fullstack"
+}
+```
+
+`profiles.<name>.model` must be one of the `wrap` refs. Profile names are
+served under `reasoning-router/<name>`, so they cannot contain slashes or
+whitespace or match a registered model ID. The profile only changes classifier
+instructions; the upstream model and request are the same as the wrapped
+model's. Each `ReasoningDecision` event records the profile name as `profile`
+when a profile was used. A classifier that cannot accept instructions rejects
+the profile option with a configuration error. With `fixedEffort`, no
+classifier is called, so profile instructions have no effect.
 
 For OpenAI Decisions (public beta), replace the `classifier` block with:
 
@@ -63,6 +95,7 @@ example.
 | `classifier.model` | `REASONING_ROUTER_CLASSIFIER_MODEL` env | Classifier model, for providers that take one. |
 | `classifier.timeoutMs` | `4000` | Total classification budget, including retries. |
 | `wrap` | none | Required nonempty object of `openai`/`anthropic` source refs. |
+| `profiles` | none | Named aliases with classifier instructions (see [Profiles](#profiles)). |
 | `decisionsLogPath` | off | Absolute path for `ReasoningDecision` JSONL. |
 | `baseEffort` | profile default | Request-level effort reported by responses. |
 | `fixedEffort` | none | Skip the classifier and always use this effort. |

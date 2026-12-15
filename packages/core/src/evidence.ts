@@ -29,6 +29,7 @@ const CLASSIFIER_ERROR_CATEGORIES = new Set([
 export interface Evidence {
   classifier?: string;
   classifier_model?: string;
+  profile?: string;
   classifier_attempts?: number;
   fallback_source?: string;
   request_id: string;
@@ -53,6 +54,7 @@ export interface Evidence {
 export function buildEvidence(parts: {
   classifier?: string;
   classifierModel?: string;
+  profile?: string;
   classifierAttempts?: number;
   fallbackSource?: string;
   requestId: string;
@@ -81,6 +83,7 @@ export function buildEvidence(parts: {
     ...(typeof parts.classifierModel === "string"
       ? { classifier_model: parts.classifierModel }
       : {}),
+    ...(typeof parts.profile === "string" ? { profile: parts.profile } : {}),
     ...(parts.classifierAttempts === undefined
       ? {}
       : { classifier_attempts: parts.classifierAttempts }),
@@ -136,6 +139,7 @@ export function formatDecisionEvent(
     ...(evidence.classifier_model === undefined
       ? {}
       : { classifier_model: evidence.classifier_model }),
+    ...(evidence.profile === undefined ? {} : { profile: evidence.profile }),
     ...(evidence.classifier_attempts === undefined
       ? {}
       : { classifier_attempts: evidence.classifier_attempts }),

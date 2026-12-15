@@ -26,6 +26,8 @@ export type ClassifierErrorCategory = NonNullable<
 export interface Classifier {
   /** Recorded in decision events as `classifier`. */
   readonly name: string;
+  /** Whether `classify` appends profile instructions to its effort question. */
+  readonly supportsInstructions?: boolean;
   /**
    * Recorded in decision events as `classifier_model`. It is the requested or
    * configured model ID, not a verified backend build; unset when the server chooses.
@@ -36,6 +38,8 @@ export interface Classifier {
     state: ClassifierState & { model: string };
     model: ModelProfile;
     signal: AbortSignal;
+    /** Profile-specific instructions appended to the effort question. */
+    instructions?: string;
   }): Promise<unknown>;
   /** Maps a thrown error to a fixed category; transient categories are retried. */
   errorCategory(error: unknown): ClassifierErrorCategory;
@@ -48,6 +52,8 @@ export interface ClassifierSelectorOptions extends ClassificationPolicyOptions {
   timeoutMs: number;
   cacheEntries?: number;
   cacheTtlMs?: number;
+  /** Reject a classifier that cannot accept profile instructions. */
+  requiresInstructions?: boolean;
 }
 
 /** The `classifier` configuration block; `provider` selects a registered classifier. */
@@ -89,6 +95,10 @@ export type StateEffortSelector = (args: {
   cacheKey: string | null;
   /** The effort for `previous` fallback when the harness stores it; takes precedence over the cache. */
   previousEffort?: Effort;
+  /** Profile-specific instructions for the classifier. */
+  instructions?: string;
+  /** Profile name recorded on the decision. */
+  profile?: string;
 }) => Promise<EffortDecision>;
 
 /** Applies the classification policy (deadline, retries, fallback, previous-effort cache) to a classifier. */
@@ -102,6 +112,8 @@ export function createClassifierSelector(
     model,
     cacheScope,
     cacheKey: selectedCacheKey,
+    instructions,
+    profile,
   }) => {
     if (signal.aborted) throw new ClassificationCancelledError();
     const key =
@@ -115,7 +127,15 @@ export function createClassifierSelector(
       signal,
       state: wireFor(model.provider).classifierState(body),
       cacheKey:
-        key === null ? null : JSON.stringify([cacheScope ?? "", model.id, key]),
+        key === null
+          ? null
+          : JSON.stringify(
+              profile === undefined
+                ? [cacheScope ?? "", model.id, key]
+                : [cacheScope ?? "", model.id, profile, key],
+            ),
+      ...(instructions === undefined ? {} : { instructions }),
+      ...(profile === undefined ? {} : { profile }),
     });
   };
 }
@@ -128,6 +148,10 @@ export function createStateSelector(
   if (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1)
     throw new Error("timeoutMs must be a positive integer");
   const { classifier } = options;
+  if (options.requiresInstructions && classifier.supportsInstructions !== true)
+    throw new Error(
+      `classifier ${classifier.name} does not support profile instructions`,
+    );
   const previousEfforts = new EffortCache(
     options.cacheEntries ?? 256,
     options.cacheTtlMs ?? 600_000,
@@ -139,8 +163,11 @@ export function createStateSelector(
     model,
     cacheKey,
     previousEffort,
+    instructions,
+    profile,
   }) => {
     if (signal.aborted) throw new ClassificationCancelledError();
+    const profileField = profile === undefined ? {} : { profile };
     const startedAt = performance.now();
     const latency = (): number => Math.round(performance.now() - startedAt);
     const state = { ...classifierState, model: model.id };
@@ -168,6 +195,7 @@ export function createStateSelector(
               state,
               model,
               signal: combined,
+              ...(instructions === undefined ? {} : { instructions }),
             }),
           };
         } catch (error) {
@@ -221,6 +249,7 @@ export function createStateSelector(
         const usePrevious = supportsEffort(model, previous);
         return {
           effort: usePrevious ? previous : policy.fallbackEffort,
+          ...profileField,
           classifier: classifier.name,
           ...(classifier.model === undefined
             ? {}
@@ -252,6 +281,7 @@ export function createStateSelector(
       }
       return {
         effort,
+        ...profileField,
         classifier: classifier.name,
         ...(classifier.model === undefined
           ? {}

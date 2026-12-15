@@ -137,7 +137,11 @@ and cache creation; `cached_input_tokens` is cache reads, and
   are not copied into classifier state even if they contain `role`, `content`, or `output`.
 - The classifier chooses only among the resolved model's supported efforts;
   bounded classifier state includes that model's registered ID. Each
-  provider asks one choice question.
+  provider asks one choice question. A configured profile appends its
+  `instructions` to the System One effort question's `instructions` (and to
+  OpenAI Decisions' `instructions`); classifiers that cannot accept
+  instructions reject profiles with a configuration error. Existing model
+  names send the same request as before.
 - Providers call their endpoint with plain `fetch`: no client-side retries and
   no logging. Classifier errors carry only a category and an advised retry
   delay, never a response body or message.
@@ -166,7 +170,7 @@ Per prepared execution request the standalone proxy emits a metadata record to
 stdout; when configured, the CLI or plugin also appends a `ReasoningDecision` event containing:
 
 - `request_id`, `session`, and `turn_id` for correlation.
-- `model`, `effort`, `classifier` (the deciding provider), `classifier_model` (the classifier model the preset requested, omitted when the server chooses; not a verified backend build), `classifier_latency_ms`, `fallback`, `classifier_error_category`, and
+- `model`, `effort`, `classifier` (the deciding provider), `classifier_model` (the classifier model the preset requested, omitted when the server chooses; not a verified backend build), `profile` (the configured profile name, omitted for base aliases), `classifier_latency_ms`, `fallback`, `classifier_error_category`, and
   `outcome` for routing. The category is a fixed label for `classifier_error` (HTTP
   authentication, rate limit, other 4xx/5xx, connection, timeout/abort, or
   unknown); it is null for other decisions. No error messages or response bodies
@@ -290,7 +294,11 @@ The OpenCode V2 plugin uses the shared runtime (validation, classifier selection
 rewrite, lineage, limits, and usage observation):
 
 - `wrap.openai` and `wrap.anthropic` list existing `provider/model` source refs.
-  Aliases under `reasoning-router/<profile>` inherit source model metadata and provider
+  `profiles` is an optional map of profile names to `{ model, instructions }`,
+  where `model` must be one of those refs. Each profile registers an extra
+  `reasoning-router/<name>` alias of the wrapped model and passes its
+  instructions to the classifier; its `ReasoningDecision` records `profile`.
+  Aliases under `reasoning-router/<model>` inherit source model metadata and provider
   route, headers and API-key settings. That includes `capabilities`, which decide
   which attachments OpenCode sends: an alias accepts PDFs or images only if its
   source does. Until the source resolves (and if it never does), an alias

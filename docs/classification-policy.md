@@ -17,11 +17,11 @@ Retry-After is respected within the total classification deadline.
 | `classifier.timeoutMs` | `REASONING_ROUTER_CLASSIFICATION_TIMEOUT_MS` | 4000, total budget including backoff |
 
 Modes: `fixed` uses the configured effort; `previous` uses the last successful
-selection for the same credential/model/cache context, otherwise the configured
+selection for the same credential/model/profile/cache context, otherwise the configured
 effort; `error` returns a local 502 `classification_failed` without starting
 upstream generation. Client cancellation always aborts and never falls back.
 
-Decision metadata includes `classifier`, `classifier_model`, `classifier_attempts` and, when falling back,
+Decision metadata includes `classifier`, `classifier_model`, `profile` (when a configured profile alias was used), `classifier_attempts` and, when falling back,
 `fallback_source` (`fixed` or `previous`). `classifier_model` is the classifier
 model the preset requested, omitted when the server chooses; it is not a
 verified backend build. Failed closed requests emit

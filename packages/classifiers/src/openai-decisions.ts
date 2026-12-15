@@ -10,6 +10,7 @@ import {
   DESCRIPTIONS,
   type Fetch,
   postJson,
+  withInstructions,
 } from "./systemone.js";
 
 /** The global endpoint, and the regional-processing ones that serve `/v1/decisions`. */
@@ -50,6 +51,8 @@ export function resolveOpenAIDecisionsConnection(
 const decisionSchema = z.object({
   answers: z.array(z.record(z.string(), z.unknown())),
 });
+const OPTIONS_INSTRUCTIONS =
+  "The input is a JSON summary of a coding agent's conversation. Select the reasoning effort for the agent's next model call.";
 
 /**
  * OpenAI's `POST /v1/decisions` (public beta). The state is sent as JSON text
@@ -61,11 +64,12 @@ export function createOpenAIDecisionsTransport(
   return {
     name: "openai-decisions",
     model: connection.model,
+    supportsInstructions: true,
     errorCategory: (error) =>
       error instanceof ClassifierRequestError ? error.category : "unknown",
     retryAfterMs: (error) =>
       error instanceof ClassifierRequestError ? error.retryAfterMs : undefined,
-    async classify({ state, model, signal }) {
+    async classify({ state, model, signal, instructions }) {
       const body = await postJson({
         fetch: connection.fetch,
         url: `${connection.baseURL}/decisions`,
@@ -78,8 +82,10 @@ export function createOpenAIDecisionsTransport(
             {
               type: "choice",
               name: "effort",
-              instructions:
-                "The input is a JSON summary of a coding agent's conversation. Select the reasoning effort for the agent's next model call.",
+              instructions: withInstructions(
+                OPTIONS_INSTRUCTIONS,
+                instructions,
+              ),
               choices: model.supportedEfforts.map((effort) => ({
                 value: effort,
                 description: DESCRIPTIONS[effort],

@@ -28,7 +28,30 @@
 }
 ```
 
-プラグインは、`wrap` に列挙したソースモデル（`provider/model` 形式の参照を並べた `openai` および/または `anthropic` 配列）に対してのみ、`reasoning-router/<profile>` エイリアスを登録します。ソースモデル自体には手を加えません。エイリアスへのプライマリリクエストごとに分類が 1 回行われ、分類器が失敗した場合は、フォールバックの推論強度（デフォルトは `high`）でリクエストが続行されます。`decisionsLogPath` を設定すると、ルーティングされた各リクエストについて、判断を下した `classifier` を記録するメタデータのみの `ReasoningDecision` イベントが追記されます。
+プラグインは、`wrap` に列挙したソースモデル（`provider/model` 形式の参照を並べた `openai` および/または `anthropic` 配列）に対してのみ、`reasoning-router/<model>` エイリアスを登録します。ソースモデル自体には手を加えません。エイリアスへのプライマリリクエストごとに分類が 1 回行われ、分類器が失敗した場合は、フォールバックの推論強度（デフォルトは `high`）でリクエストが続行されます。`decisionsLogPath` を設定すると、ルーティングされた各リクエストについて、判断を下した `classifier` を記録するメタデータのみの `ReasoningDecision` イベントが追記されます。
+
+<a id="profiles"></a>
+## プロファイル
+
+エージェントごとに分類器へ指示を出したい場合、ラップしたモデルや他のエイリアスを変更せずにプロファイルを追加できます。プロファイルはラップしたモデルを追加の `reasoning-router/<name>` エイリアスとして公開し、`instructions` を分類器の推論強度の質問に追記します:
+
+```jsonc
+{
+  "plugins": [{ "package": "@reasoning-router/opencode", "options": {
+    "classifier": { "provider": "jev", "apiKey": "{env:REASONING_ROUTER_CLASSIFIER_API_KEY}" },
+    "wrap": { "anthropic": ["anthropic/claude-sonnet-5-5"] },
+    "profiles": {
+      "claude-sonnet-5-5-fullstack": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "instructions": "Choose xhigh when the work is UI or front-end: React components, CSS, layout, screenshots or visual review. Otherwise use normal judgment."
+      }
+    }
+  }}],
+  "model": "reasoning-router/claude-sonnet-5-5-fullstack"
+}
+```
+
+`profiles.<name>.model` は `wrap` のいずれかの参照である必要があります。プロファイル名は `reasoning-router/<name>` として提供されるため、スラッシュや空白を含められず、登録済みモデル ID と一致できません。プロファイルは分類器への指示だけを変更します。上流のモデルとリクエストはラップしたモデルと同じです。プロファイルを使用した場合、各 `ReasoningDecision` イベントはプロファイル名を `profile` として記録します。指示を受け付けられない分類器では、設定エラーでプロファイルオプションを拒否します。`fixedEffort` を使用すると分類器は呼ばれないため、プロファイルの指示は効果を持ちません。
 
 OpenAI Decisions（パブリックベータ）を使う場合は、`classifier` ブロックを次のように置き換えます。
 
@@ -49,6 +72,7 @@ OpenAI Decisions（パブリックベータ）を使う場合は、`classifier` 
 | `classifier.model` | `REASONING_ROUTER_CLASSIFIER_MODEL` 環境変数 | 分類器のモデル。必要とするプロバイダー向け。 |
 | `classifier.timeoutMs` | `4000` | リトライを含む、分類全体の時間予算。 |
 | `wrap` | なし | `openai`/`anthropic` のソース参照を持つ、空でないオブジェクト。必須。 |
+| `profiles` | なし | 分類器への指示を持つ名前付きエイリアス（[プロファイル](#profiles)を参照）。 |
 | `decisionsLogPath` | オフ | `ReasoningDecision` の JSONL を書き出す絶対パス。 |
 | `baseEffort` | プロファイルのデフォルト | レスポンスで報告される、リクエストレベルの推論強度。 |
 | `fixedEffort` | なし | 分類器をスキップし、常にこの推論強度を使用します。 |
