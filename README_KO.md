@@ -134,16 +134,19 @@ wire_api = "responses"
 | 제공업체별 프리셋 | `clef`, `openai-decisions`, `microsoft-decision`, `liquid` | 각 제공업체의 모델 또는 배포 설정 참고 |
 | 자체 호스팅 | `laya`, `kev`, `clm`, `sglang` | 직접 서버를 실행하고 체크포인트 선택 |
 
-예를 들어 프록시나 Pi를 시작하기 전에 다음 변수를 설정하세요. OpenCode에서는 `classifier.provider`, `classifier.apiKey`, `classifier.model` 또는 같은 [환경 변수](docs/environment.md)를 사용할 수 있습니다.
+프록시, Pi 또는 OpenCode를 시작하기 전에 다음 [환경 변수](docs/environment.md)를 설정하세요. OpenCode 빠른 시작 예시를 사용했다면 먼저 `opencode.json`에서 예시의 `classifier` 블록을 삭제하세요. 그대로 두면 명시적으로 설정한 `classifier.provider` 값(`jev`)이 `REASONING_ROUTER_CLASSIFIER`보다 우선합니다.
+
+두 게이트웨이 모두 `classifier.baseUrl`을 허용하지 않습니다. 설정에서 이 항목을 삭제하고 프록시의 `.env` 파일에 `REASONING_ROUTER_CLASSIFIER_BASE_URL`이 있다면 삭제하세요. 셸에서도 해당 변수를 해제하세요.
 
 ```bash
+unset REASONING_ROUTER_CLASSIFIER_BASE_URL
 export REASONING_ROUTER_CLASSIFIER=vercel
 export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
 export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-2
 ```
 
 <a id="gemini-decision-1"></a>
-OpenRouter에서는 `openrouter`, OpenRouter 키와 `~typesafe/jev-latest` 같은 모델 ID를 지정하세요. 두 게이트웨이 모두 `baseUrl`은 생략하세요. 게이트웨이가 첫 요청에서 ID를 확인합니다. [실패 시 동작](packages/classifiers/README_KO.md#hosted-decision-models)과 [`gemini-decision` 마이그레이션](packages/classifiers/README_KO.md#gemini-decision-1)을 참고하세요.
+OpenRouter에서는 `openrouter`, OpenRouter 키와 `~typesafe/jev-latest` 같은 모델 ID를 지정하세요. 게이트웨이가 첫 요청에서 ID를 확인합니다. [실패 시 동작](packages/classifiers/README_KO.md#hosted-decision-models)과 [`gemini-decision` 마이그레이션](packages/classifiers/README_KO.md#gemini-decision-1)을 참고하세요.
 
 <a id="supported-models"></a>
 <a id="built-in-generation-models"></a>

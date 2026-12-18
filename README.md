@@ -188,11 +188,17 @@ endpoints and limits.
 | Provider presets | `clef`, `openai-decisions`, `microsoft-decision`, `liquid` | See each provider’s model or deployment settings |
 | Self-hosted | `laya`, `kev`, `clm`, `sglang` | Run your own server and choose a checkpoint there |
 
-For example, set these variables before starting the proxy or Pi. In OpenCode,
-use `classifier.provider`, `classifier.apiKey` and `classifier.model` or the
-same [environment variables](docs/environment.md).
+Set these [environment variables](docs/environment.md) before starting the
+proxy, Pi or OpenCode. If you used the OpenCode quick start, remove its
+`classifier` block from `opencode.json` first. Otherwise the explicit
+`classifier.provider` setting (`jev`) overrides `REASONING_ROUTER_CLASSIFIER`.
+
+Both gateways reject `classifier.baseUrl`. Remove it from your config and
+delete `REASONING_ROUTER_CLASSIFIER_BASE_URL` from the proxy’s `.env` file
+if present. Clear it from the shell too:
 
 ```bash
+unset REASONING_ROUTER_CLASSIFIER_BASE_URL
 export REASONING_ROUTER_CLASSIFIER=vercel
 export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
 export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-2
@@ -200,7 +206,7 @@ export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-2
 
 <a id="gemini-decision-1"></a>
 For OpenRouter, use `openrouter`, an OpenRouter key and a model ID such as
-`~typesafe/jev-latest`. Leave `baseUrl` unset for both gateways. The gateway
+`~typesafe/jev-latest`. The gateway
 checks the ID on the first request. See
 [failure behavior](packages/classifiers/README.md#hosted-decision-models) and
 [migration from `gemini-decision`](packages/classifiers/README.md#gemini-decision-1).

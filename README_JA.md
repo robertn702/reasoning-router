@@ -134,16 +134,19 @@ wire_api = "responses"
 | プロバイダー別のプリセット | `clef`, `openai-decisions`, `microsoft-decision`, `liquid` | 各プロバイダーのモデルまたはデプロイ設定を参照 |
 | セルフホスト | `laya`, `kev`, `clm`, `sglang` | 自分でサーバーを起動し、チェックポイントを選択 |
 
-プロキシまたは Pi を起動する前に次のように設定します。OpenCode では `classifier.provider`、`classifier.apiKey`、`classifier.model` または同じ[環境変数](docs/environment.md)を使えます。
+プロキシ、Pi、OpenCode を起動する前に、次の[環境変数](docs/environment.md)を設定します。OpenCode のクイックスタートを使った場合は、先に `opencode.json` から例の `classifier` ブロックを削除してください。残しておくと、明示した `classifier.provider`（`jev`）が `REASONING_ROUTER_CLASSIFIER` より優先されます。
+
+どちらのゲートウェイも `classifier.baseUrl` を受け付けません。設定からこの項目を削除し、プロキシの `.env` に `REASONING_ROUTER_CLASSIFIER_BASE_URL` があれば削除してください。シェルでも設定を解除します。
 
 ```bash
+unset REASONING_ROUTER_CLASSIFIER_BASE_URL
 export REASONING_ROUTER_CLASSIFIER=vercel
 export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
 export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-2
 ```
 
 <a id="gemini-decision-1"></a>
-OpenRouter の場合は `openrouter`、OpenRouter キー、`~typesafe/jev-latest` などのモデル ID を指定します。どちらも `baseUrl` は指定しません。ゲートウェイが最初のリクエストで ID を確認します。[失敗時の挙動](packages/classifiers/README_JA.md#hosted-decision-models)と [`gemini-decision` からの移行](packages/classifiers/README_JA.md#gemini-decision-1)も参照してください。
+OpenRouter の場合は `openrouter`、OpenRouter キー、`~typesafe/jev-latest` などのモデル ID を指定します。ゲートウェイが最初のリクエストで ID を確認します。[失敗時の挙動](packages/classifiers/README_JA.md#hosted-decision-models)と [`gemini-decision` からの移行](packages/classifiers/README_JA.md#gemini-decision-1)も参照してください。
 
 <a id="supported-models"></a>
 <a id="built-in-generation-models"></a>
