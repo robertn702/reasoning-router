@@ -210,7 +210,7 @@ export async function runFeedback(
   const ghArgs = ["issue", "create", "--repo", repo, "--title", title];
 
   if (!values.post || values["dry-run"]) {
-    const command = `gh issue create --repo ${repo} --title ${shellQuote(title)} --body ${shellQuote(body)}`;
+    const command = `printf '%s' ${shellQuote(body)} | gh issue create --repo ${repo} --title ${shellQuote(title)} --body-file -`;
     if (json) {
       await io.out(
         `${JSON.stringify({ ok: true, posted: false, repo, title, body, newIssueUrl, command })}\n`,
