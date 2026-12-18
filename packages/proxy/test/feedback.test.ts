@@ -87,8 +87,8 @@ describe("feedback preview (default)", () => {
       expect(new URL(result.newIssueUrl).searchParams.get("body")).toBe(
         result.body,
       );
-      expect(result.command).toContain(
-        `gh issue create --repo ${repo} --title 'proxy: hello' --body '`,
+      expect(result.command).toBe(
+        `printf '%s' '${result.body}' | gh issue create --repo ${repo} --title 'proxy: hello' --body-file -`,
       );
     }
   });
