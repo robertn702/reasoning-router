@@ -1,5 +1,13 @@
 # @reasoning-router/proxy
 
+## 0.1.14
+
+### Patch Changes
+
+- 48d6201: Allow OpenCode plugin and proxy configuration to declare additional model profiles (`modelProfiles` and `REASONING_ROUTER_MODEL_PROFILES`) without a new release. Built-in profiles remain unchanged and configured IDs cannot collide with them.
+- Updated dependencies [48d6201]
+  - @reasoning-router/core@0.4.2
+
 ## 0.1.13
 
 ### Patch Changes
