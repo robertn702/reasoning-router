@@ -77,6 +77,13 @@ export const MODELS: readonly ModelProfile[] = Object.freeze([
     "xhigh",
     "max",
   ]),
+  profile("gpt-6.3-astra", "GPT-6.3 Astra", [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+  ]),
   profile(
     "claude-fable-5-1",
     "Claude Fable 5.1",
