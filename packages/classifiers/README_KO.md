@@ -14,10 +14,31 @@ reasoning-router의 추론 수준 분류기입니다. 각 분류기는 대상 �
 | --- | --- | --- |
 | `apiKey` | 없음 | TypeSafe 키 또는 Vercel AI Gateway 키. 필수. |
 | `baseUrl` | `https://api.typesafe.ai` | Vercel 키를 사용하려면 `https://ai-gateway.vercel.sh/typesafe`로 설정합니다. 그 외의 값은 허용되지 않습니다. |
-| `model` | 엔드포인트의 모델 | 선택 사항. TypeSafe는 `jev-latest`, Vercel은 `typesafe-ai/jev`여야 합니다. |
+| `model` | 엔드포인트의 모델 | TypeSafe는 기본값이 `jev-latest`이며 `jev-1.16.0`(`jev-X.Y.Z`) 같은 [버전 고정](https://docs.typesafe.ai/models)도 허용합니다. Vercel은 여기에 `typesafe-ai/jev`만 허용합니다. |
 | `timeoutMs` | `4000` | 재시도를 포함한 전체 분류 시간 예산. |
 
 키는 검사하지 않고 엔드포인트도 자동으로 감지하지 않으므로, `baseUrl`을 자격 증명에 맞게 설정해야 합니다.
+
+<a id="hosted-decision-models"></a>
+
+## 호스팅형 결정 모델
+
+[Vercel AI Gateway](https://vercel.com/docs/ai-gateway/sdks-and-apis/typesafe)에는 `provider: "vercel"`을, [OpenRouter Decisions](https://openrouter.ai/docs/guides/features/decisions)에는 `provider: "openrouter"`를 사용하세요.
+두 provider 모두 길이를 제한한 대화 요약과 `choice` 질문 하나를 고정된 URL로 보냅니다.
+
+- `vercel`: `POST https://ai-gateway.vercel.sh/typesafe/v1/systemone`
+- `openrouter`: `POST https://openrouter.ai/api/v1/decisions`
+
+| 필드 | 기본값 | 용도 |
+| --- | --- | --- |
+| `apiKey` | 없음 | 필수. 선택한 게이트웨이의 API 키를 사용합니다. |
+| `model` | 없음 | 필수. `choice`를 지원하는 비어 있지 않은 결정 모델 ID. 예: Vercel의 `google/gemini-decision-1`, OpenRouter의 `~typesafe/jev-latest`. |
+| `timeoutMs` | `4000` | 재시도를 포함한 전체 분류 시간 예산. |
+
+`baseUrl`은 생략하세요. 두 provider 모두 재정의를 거부하고 리디렉션을 따르지 않습니다. 라우터는 ID를 로컬 카탈로그나 시작 시 조회 없이 그대로 게이트웨이에 전달합니다. 게이트웨이가 별칭을 해석하더라도 결정 로그에는 provider와 요청한 ID가 기록됩니다.
+
+게이트웨이가 알 수 없는 ID를 HTTP 400 또는 404로 거부하면 라우터는 설정된 폴백을 즉시 적용합니다. choice가 없거나 지원되지 않는 경우에도 폴백이 작동합니다. 일시적인 오류는 기한 내에서 재시도될 수 있습니다. 타임아웃은 폴백을 일으키며, 클라이언트가 취소하면 폴백 없이 요청을 중단합니다.
+테스트는 모의 응답을 사용합니다. 추론 수준 선택의 품질은 평가되지 않았습니다.
 
 ## Clef (`provider: "clef"`)
 
@@ -177,6 +198,8 @@ OpenCode JSON 설정의 `classifier` 옵션에 `"apiKey": "{env:REASONING_ROUTER
 - `microsoftDecisionClassifierProvider`, `createMicrosoftDecisionTransport`, `resolveMicrosoftDecisionConnection`, 그리고 `MicrosoftDecisionConnection` 타입.
 - `liquidClassifierProvider`, `createLiquidTransport`, `resolveLiquidConnection`, 그리고 `LiquidConnection` 타입.
 - `sglangClassifierProvider`, `createSglangTransport`, `resolveSglangConnection`, 그리고 `SglangConnection` 타입.
+- `vercelClassifierProvider`, `createVercelTransport`, `resolveVercelConnection`, 그리고 `VercelConnection` 타입.
+- `openRouterClassifierProvider`, `createOpenRouterTransport`, `resolveOpenRouterConnection`, 그리고 `OpenRouterConnection` 타입.
 - `createJevClassifier`, `createJevTransport`, `createClefTransport`, `createLayaTransport`, `createKevTransport`, `resolveJevConnection`, `resolveClefConnection`, `resolveLayaConnection`, `resolveKevConnection`: 저수준 헬퍼.
 - `ClassifierRequestError`와 `Fetch` 타입. 트랜스포트에서 사용합니다.
 

@@ -157,7 +157,8 @@ The packages are:
 - [`@reasoning-router/opencode`](packages/opencode): the OpenCode V2 plugin.
 - [`@reasoning-router/classifiers`](packages/classifiers): the
   classifiers (Jev, Cloudflare Clef, Laya, Kev, OpenAI Decisions, CLM,
-  Microsoft-Decision-1, Liquid d1, and SGLang), selected by
+  Microsoft-Decision-1, Liquid d1, SGLang, Gemini Decision 1, Vercel AI
+  Gateway, and OpenRouter), selected by
   `classifier.provider`.
 - [`@reasoning-router/pi`](packages/pi): the Pi extension (Claude models
   only, for now).
@@ -189,8 +190,27 @@ REASONING_ROUTER_CLASSIFIER_API_KEY=<typesafe-key> \
 reasoning-router
 ```
 
-To use a Vercel AI Gateway key instead, also set
+To pin a [TypeSafe version](https://docs.typesafe.ai/models), set
+`REASONING_ROUTER_CLASSIFIER_MODEL=jev-1.16.0`. The default is `jev-latest`.
+To use a Vercel AI Gateway key instead, leave the model unset and set
 `REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe`.
+
+### Vercel AI Gateway and OpenRouter
+
+Use the gateway's key and a decision model ID that supports `choice`. Leave
+`REASONING_ROUTER_CLASSIFIER_BASE_URL` unset. For example, with a Vercel AI
+Gateway key in `AI_GATEWAY_API_KEY`:
+
+```bash
+REASONING_ROUTER_CLASSIFIER=vercel \
+REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY" \
+REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1 \
+reasoning-router
+```
+
+For OpenRouter, use `openrouter`, your OpenRouter key, and an ID such as
+`~typesafe/jev-latest`. Change just the model ID to try another compatible
+model on the same gateway. See [settings and failure behavior](packages/classifiers/README.md#hosted-decision-models).
 
 ### Cloudflare Clef
 

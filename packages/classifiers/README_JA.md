@@ -14,10 +14,31 @@ reasoning-router の推論強度の分類器です。各分類器は、対象モ
 | --- | --- | --- |
 | `apiKey` | なし | TypeSafe キー、または Vercel AI Gateway キー。必須。 |
 | `baseUrl` | `https://api.typesafe.ai` | Vercel のキーを使う場合は `https://ai-gateway.vercel.sh/typesafe` に設定します。それ以外の値は受け付けられません。 |
-| `model` | エンドポイントのモデル | 省略可。TypeSafe の場合は `jev-latest`、Vercel の場合は `typesafe-ai/jev` にする必要があります。 |
+| `model` | エンドポイントのモデル | TypeSafe ではデフォルトが `jev-latest` で、`jev-1.16.0`（`jev-X.Y.Z`）のような[バージョン固定](https://docs.typesafe.ai/models)も受け付けます。Vercel ではここに `typesafe-ai/jev` のみ指定できます。 |
 | `timeoutMs` | `4000` | リトライを含む、分類全体の時間予算。 |
 
 キーは検査されず、エンドポイントも自動検出されないため、`baseUrl` は認証情報に合わせて設定する必要があります。
+
+<a id="hosted-decision-models"></a>
+
+## ホスト型判断モデル
+
+[Vercel AI Gateway](https://vercel.com/docs/ai-gateway/sdks-and-apis/typesafe) には `provider: "vercel"` を、[OpenRouter Decisions](https://openrouter.ai/docs/guides/features/decisions) には `provider: "openrouter"` を使用します。
+どちらも、長さを制限した会話サマリーと `choice` 質問を 1 つ、固定の URL に送信します。
+
+- `vercel`: `POST https://ai-gateway.vercel.sh/typesafe/v1/systemone`
+- `openrouter`: `POST https://openrouter.ai/api/v1/decisions`
+
+| フィールド | デフォルト | 用途 |
+| --- | --- | --- |
+| `apiKey` | なし | 必須。選択したゲートウェイの API キーを使用します。 |
+| `model` | なし | 必須。`choice` をサポートする、空白でない判断モデル ID。例: Vercel の `google/gemini-decision-1`、OpenRouter の `~typesafe/jev-latest`。 |
+| `timeoutMs` | `4000` | リトライを含む、分類全体の時間予算。 |
+
+`baseUrl` は設定しないでください。どちらのプロバイダーも上書きを拒否し、リダイレクトにも従いません。ルーターは ID をローカルのカタログや起動時の照会なしにそのままゲートウェイへ渡します。ゲートウェイがエイリアスを解決する場合でも、判断ログには、プロバイダーとリクエストした ID が記録されます。
+
+ゲートウェイが不明な ID を HTTP 400 または 404 で拒否した場合、ルーターは設定済みのフォールバックをただちに適用します。choice が欠けている場合やサポートされていない場合も、フォールバックが働きます。一時的なエラーは期限内でリトライされることがあります。タイムアウトはフォールバックを引き起こし、クライアントによるキャンセルはフォールバックせずにリクエストを中止します。
+テストはモックされたレスポンスを使用しています。推論強度の選択品質は評価されていません。
 
 ## Clef（`provider: "clef"`）
 
@@ -177,6 +198,8 @@ OpenCode の JSON 設定では、`classifier` オプションに `"apiKey": "{en
 - `microsoftDecisionClassifierProvider`、`createMicrosoftDecisionTransport`、`resolveMicrosoftDecisionConnection`、および `MicrosoftDecisionConnection` 型。
 - `liquidClassifierProvider`、`createLiquidTransport`、`resolveLiquidConnection`、および `LiquidConnection` 型。
 - `sglangClassifierProvider`、`createSglangTransport`、`resolveSglangConnection`、および `SglangConnection` 型。
+- `vercelClassifierProvider`、`createVercelTransport`、`resolveVercelConnection`、および `VercelConnection` 型。
+- `openRouterClassifierProvider`、`createOpenRouterTransport`、`resolveOpenRouterConnection`、および `OpenRouterConnection` 型。
 - `createJevClassifier`、`createJevTransport`、`createClefTransport`、`createLayaTransport`、`createKevTransport`、`resolveJevConnection`、`resolveClefConnection`、`resolveLayaConnection`、`resolveKevConnection`: 低レベルのヘルパー。
 - `ClassifierRequestError` と `Fetch` 型。トランスポートが使用します。
 

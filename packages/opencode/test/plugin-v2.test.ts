@@ -1307,6 +1307,52 @@ describe("V2 wrap aliases", () => {
       h.cleanup();
     }));
 
+  it.each([
+    ["vercel", "https://ai-gateway.vercel.sh/typesafe/v1/systemone"],
+    ["openrouter", "https://openrouter.ai/api/v1/decisions"],
+  ])(
+    "selects %s with a model ID the router has never seen",
+    async (provider, url) =>
+      withLog(async (path) => {
+        const classifierRequests: Request[] = [];
+        mockFetch(async (request) => {
+          if (request.url !== url)
+            return new Response("{}", {
+              headers: { "content-type": "application/json" },
+            });
+          classifierRequests.push(request);
+          return new Response(
+            JSON.stringify({ answers: { effort: { choice: "high" } } }),
+          );
+        });
+        vi.stubEnv("REASONING_ROUTER_CLASSIFIER_BASE_URL", undefined);
+        const h = await host({
+          wrap: base.wrap,
+          decisionsLogPath: path,
+          classifier: {
+            provider,
+            apiKey: "gateway-key",
+            model: "future/decision-99",
+          },
+        });
+        await (await h.exchange()).response.text();
+        expect(classifierRequests).toHaveLength(1);
+        expect(classifierRequests[0]!.headers.get("authorization")).toBe(
+          "Bearer gateway-key",
+        );
+        expect((await classifierRequests[0]!.json()).model).toBe(
+          "future/decision-99",
+        );
+        expect((await decisions(path))[0]).toMatchObject({
+          classifier: provider,
+          classifier_model: "future/decision-99",
+          effort: "high",
+          fallback: null,
+        });
+        h.cleanup();
+      }),
+  );
+
   it("session cancellation aborts classification without starting upstream generation", async () => {
     const upstream = vi.fn<(request: Request) => Promise<Response>>();
     mockFetch((request) =>

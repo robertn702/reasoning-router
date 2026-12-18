@@ -15,10 +15,34 @@ reasoning-router 的推理强度分类器。每个分类器都通过普通的 `f
 | --- | --- | --- |
 | `apiKey` | 无 | TypeSafe 密钥，或 Vercel AI Gateway 密钥。必填。 |
 | `baseUrl` | `https://api.typesafe.ai` | 使用 Vercel 密钥时设为 `https://ai-gateway.vercel.sh/typesafe`。不接受其他值。 |
-| `model` | 端点的模型 | 可选。TypeSafe 必须为 `jev-latest`，Vercel 必须为 `typesafe-ai/jev`。 |
+| `model` | 端点的模型 | TypeSafe 默认为 `jev-latest`，并接受[版本固定](https://docs.typesafe.ai/models)，如 `jev-1.16.0`（`jev-X.Y.Z`）。Vercel 此处只接受 `typesafe-ai/jev`。 |
 | `timeoutMs` | `4000` | 分类的总预算，含重试。 |
 
 不会检查密钥，也不会自动检测端点，因此 `baseUrl` 必须与凭据匹配。
+
+<a id="hosted-decision-models"></a>
+## 托管决策模型
+
+使用 `provider: "vercel"` 接入 [Vercel AI Gateway](https://vercel.com/docs/ai-gateway/sdks-and-apis/typesafe)，
+或使用 `provider: "openrouter"` 接入 [OpenRouter Decisions](https://openrouter.ai/docs/guides/features/decisions)。
+两者都会把有长度限制的对话摘要和一个 `choice` 问题发送到固定的 URL：
+
+- `vercel`：`POST https://ai-gateway.vercel.sh/typesafe/v1/systemone`
+- `openrouter`：`POST https://openrouter.ai/api/v1/decisions`
+
+| 字段 | 默认值 | 用途 |
+| --- | --- | --- |
+| `apiKey` | 无 | 必填。使用所选网关的 API 密钥。 |
+| `model` | 无 | 必填。支持 `choice` 的非空白决策模型 ID，例如 Vercel 上的 `google/gemini-decision-1` 或 OpenRouter 上的 `~typesafe/jev-latest`。 |
+| `timeoutMs` | `4000` | 分类的总预算，含重试。 |
+
+请不要设置 `baseUrl`。两个 provider 都会拒绝覆盖，并拒绝重定向。路由器会把该 ID
+原样传给网关，不使用本地目录，也不在启动时查询。即使网关解析了别名，决策日志记录的
+仍是 provider 和所请求的 ID。
+
+如果网关以 HTTP 400 或 404 拒绝未知 ID，路由器会立即应用已配置的回退。缺少选择或
+选择不受支持同样会触发回退。瞬时错误可在期限内重试。超时会触发回退，而客户端取消会中止请求，
+不触发回退。测试使用模拟响应。推理强度选择的质量尚未评估。
 
 ## Clef（`provider: "clef"`）
 
@@ -224,6 +248,10 @@ reasoning-router
   `resolveLiquidConnection`，以及 `LiquidConnection` 类型。
 - `sglangClassifierProvider`、`createSglangTransport`、
   `resolveSglangConnection`，以及 `SglangConnection` 类型。
+- `vercelClassifierProvider`、`createVercelTransport`、
+  `resolveVercelConnection`，以及 `VercelConnection` 类型。
+- `openRouterClassifierProvider`、`createOpenRouterTransport`、
+  `resolveOpenRouterConnection`，以及 `OpenRouterConnection` 类型。
 - `createJevClassifier`、`createJevTransport`、`createClefTransport`、
   `createLayaTransport`、`createKevTransport`、`resolveJevConnection`、
   `resolveClefConnection`、`resolveLayaConnection`、`resolveKevConnection`：
