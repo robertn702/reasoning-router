@@ -1,5 +1,9 @@
 # Gemini Decision 1
 
+This page documents the deprecated `gemini-decision` preset, which sends
+`google/gemini-decision-1`. For new setups, use `provider: "vercel"` with
+`google/gemini-decision-2`; see [hosted decision models](../../packages/classifiers/README.md#hosted-decision-models).
+
 Researched 2026-11-12 against Vercel's [announcement](https://vercel.com/changelog/gemini-decision-1-now-available-on-ai-gateway)
 (published 2026-11-11), [TypeSafe API documentation](https://vercel.com/docs/ai-gateway/sdks-and-apis/typesafe),
 [Choice documentation](https://vercel.com/docs/ai-gateway/modalities/decision#choice),
