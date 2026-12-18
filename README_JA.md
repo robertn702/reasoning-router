@@ -8,6 +8,8 @@
 
 **品質はそのままに、推論コストを抑えます。** `reasoning-router` は、コーディングセッションの各ステップにどれだけの推論が必要かを分類器に尋ねます。これにより、推論強度（エフォート）を手動で切り替えなくても、1 つの強力なモデルで素早い編集も難しいデバッグもこなせます。OpenCode、Pi、Codex CLI、そしてローカルプロキシと通信できる任意のクライアントで動作し、分類器は自由に選べます。
 
+**生成モデル**が回答を作り、**判断モデル**が推論強度を選びます。[Vercel AI Gateway または OpenRouter](#classifiers) なら、ルーターを更新せずにモデル ID を変えるだけで新しい互換判断モデルを試せます。
+
 ![推論強度ルーティングの例: 分類器が名前変更では推論強度を下げ、競合状態のデバッグでは高い推論強度を維持します。](assets/readme.gif)
 
 GPT-6 Astra で実施した SWE-bench Verified の評価では、固定の推論強度 `high` が解決したタスクを、Jev でルーティングした推論強度はすべて解決しました。削減量はタスクの難しさによって変わります。短い Flask の修正では、Jev は出力トークンが **52% 少なく**（推論を含む）、完了までの時間は約半分でした。より難しい Django と pytest の issue では、出力の削減は 5〜7% にとどまり、時間の変化は 10% 未満でした。これらは選んだ少数のタスクの結果なので、想定される削減量ではなく例として見てください。
@@ -66,6 +68,11 @@ wire_api = "responses"
 
 ## 仕組み
 
+```text
+ステップ → ルーター → 長さを制限した要約 → 分類器 → 推論強度
+           ルーター → 元のプレフィックス + 推論強度の更新 → 生成モデル
+```
+
 プライマリリクエストごとに、ルーターは次の処理を行います。
 
 1. 直近の会話の要約（長さに上限あり）を分類器に送信し、分類器が推論強度を選びます（たとえば、リネームなら `low`、失敗しているテストなら `high`）。
@@ -91,7 +98,7 @@ wire_api = "responses"
 ## alpha 版の制限事項
 
 - **動作確認済み:** Node.js 24.x、OpenCode V2 2.0.18、Pi 1.0.4、Codex CLI 0.159.0 と 0.161.0（プロキシ経由）。他のバージョンでも動作する可能性はありますが、未検証です。
-- **モデル:** [対応モデル](#supported-models)に記載のものだけです。それ以外のモデルはローカルで拒否されます。Pi がルーティングするのは Claude モデルのみです。
+- **モデル:** OpenCode とプロキシでは独自のプロファイルを追加できます。Pi は[対応する組み込みの Claude モデル](#supported-models)のみを扱います。
 - **分類器:** ルーターは設定された分類器に問い合わせ、その回答を適用します。ご利用のワークロードに対して分類器がどれだけ適切に推論強度を選べるかについては、何も保証しません。
 - **プロキシ:** 信頼できるローカル環境での使用に限ります。詳しくは[信頼モデル](packages/proxy/README_JA.md#trust-model)を参照してください。
 
@@ -108,7 +115,7 @@ wire_api = "responses"
 
 - [`@reasoning-router/core`](packages/core/README_JA.md): ハーネスにも分類器にも依存しない、共有のルーター。
 - [`@reasoning-router/opencode`](packages/opencode/README_JA.md): OpenCode V2 プラグイン。
-- [`@reasoning-router/classifiers`](packages/classifiers/README_JA.md): 分類器（Jev、Cloudflare Clef、Laya、Kev、OpenAI Decisions、CLM、Microsoft-Decision-1、Liquid d1、SGLang、Vercel AI Gateway、OpenRouter）。`classifier.provider` で選択します。
+- [`@reasoning-router/classifiers`](packages/classifiers/README_JA.md): `classifier.provider` で選択する判断モデルのプロバイダー。
 - [`@reasoning-router/pi`](packages/pi/README_JA.md): Pi 拡張機能（現時点では Claude モデルのみ）。
 - [`@reasoning-router/proxy`](packages/proxy/README_JA.md): スタンドアロンの Responses/Messages プロキシ（コマンド `reasoning-router`）。
 
@@ -118,155 +125,32 @@ wire_api = "responses"
 
 ## 分類器
 
-分類器は、`REASONING_ROUTER_CLASSIFIER`（プロキシと Pi）またはプラグインの `classifier.provider` オプション（OpenCode）で選びます。以下の例ではプロキシを使用しています。OpenCode プラグインでは `classifier.apiKey`、`classifier.baseUrl`、`classifier.accountId`、`classifier.model` として同じ設定を指定でき、指定がなければこれらの環境変数にフォールバックします。すべての設定については [docs/environment.md](docs/environment.md) と [`@reasoning-router/classifiers`](packages/classifiers/README_JA.md) を参照してください。
+会話の要約の送信先を選びます。デフォルトは Jev です。認証情報、エンドポイント、制限は[プロバイダー設定](packages/classifiers/README_JA.md)を参照してください。
 
-### Jev（デフォルト）
+| 接続先 | `classifier.provider` | モデルの選択 |
+| --- | --- | --- |
+| ゲートウェイ | `vercel`, `openrouter` | `choice` に対応する判断モデルの ID |
+| TypeSafe または Vercel | `jev` | TypeSafe のデフォルトは `jev-latest`。`jev-1.16.0` などのバージョンも指定可能 |
+| プロバイダー別のプリセット | `clef`, `openai-decisions`, `microsoft-decision`, `liquid` | 各プロバイダーのモデルまたはデプロイ設定を参照 |
+| セルフホスト | `laya`, `kev`, `clm`, `sglang` | 自分でサーバーを起動し、チェックポイントを選択 |
 
-[Jev](https://typesafe.ai/) は TypeSafe が提供するホスト型の判断モデルです。TypeSafe の API キーを取得してから、次を実行します。
-
-```bash
-REASONING_ROUTER_CLASSIFIER=jev \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<typesafe-key> \
-reasoning-router
-```
-
-[TypeSafe のバージョン](https://docs.typesafe.ai/models)を固定するには、
-`REASONING_ROUTER_CLASSIFIER_MODEL=jev-1.16.0` を設定します。デフォルトは `jev-latest` です。
-代わりに Vercel AI Gateway のキーを使う場合は、モデルを未設定のままにして、
-`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe` を設定してください。
-
-### Vercel AI Gateway と OpenRouter
-
-ゲートウェイのキーと、`choice` をサポートする判断モデル ID を使用します。
-`REASONING_ROUTER_CLASSIFIER_BASE_URL` は未設定のままにしてください。たとえば、
-`AI_GATEWAY_API_KEY` に入れた Vercel AI Gateway のキーを使う場合は次のとおりです。
+プロキシまたは Pi を起動する前に次のように設定します。OpenCode では `classifier.provider`、`classifier.apiKey`、`classifier.model` または同じ[環境変数](docs/environment.md)を使えます。
 
 ```bash
-REASONING_ROUTER_CLASSIFIER=vercel \
-REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY" \
-REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1 \
-reasoning-router
+export REASONING_ROUTER_CLASSIFIER=vercel
+export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
+export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-2
 ```
-
-OpenRouter の場合は、`openrouter`、OpenRouter のキー、`~typesafe/jev-latest` のような ID を使用します。
-モデル ID だけを変更すれば、同じゲートウェイ上で別の互換モデルを試せます。
-[設定と失敗時の挙動](packages/classifiers/README_JA.md#hosted-decision-models)を参照してください。
-
-### Cloudflare Clef
-
-[Clef](https://developers.cloudflare.com/workers-ai/models/clef/) は Cloudflare Workers AI 上で動作します。Workers AI の権限を持つ Cloudflare API トークンを作成してから、次を実行します。
-
-```bash
-REASONING_ROUTER_CLASSIFIER=clef \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<cloudflare-token> \
-REASONING_ROUTER_CLASSIFIER_ACCOUNT_ID=<cloudflare-account-id> \
-REASONING_ROUTER_CLASSIFIER_MODEL=clef \
-reasoning-router
-```
-
-`REASONING_ROUTER_CLASSIFIER_MODEL` は `clef`、`clef-omni`、または `clef-flash` に設定します。この設定は必須です。
-
-### Laya
-
-[Laya](https://huggingface.co/convaiinnovations/laya) は、自分で動かすオープンソースの Jev 互換判断モデルです。ルーターは HTTP 経由で呼び出すだけで、モデルのインストールやロードは行いません。Laya の `laya-serve` を起動してから、ルーターの接続先をそこに向けます。
-
-```bash
-pip install "laya[serve]"
-LAYA_HOST=127.0.0.1 LAYA_PRELOAD=1 laya-serve   # http://127.0.0.1:8000
-REASONING_ROUTER_CLASSIFIER=laya reasoning-router
-```
-
-デフォルトのベース URL は `http://127.0.0.1:8000` です。リモートサーバーでは HTTPS を使う必要があります。`REASONING_ROUTER_CLASSIFIER_API_KEY` は、サーバー側で `LAYA_API_KEY` を設定している場合にのみ設定してください。チェックポイント（`english`、`multilingual`、`typed-decisions`）は `REASONING_ROUTER_CLASSIFIER_MODEL` で選びます。
-
-### Kev
-
-[Kev](https://github.com/jaredpalmer/kev) は、自分で `kev.serve` を使って動かす、オープンソースの Jev 互換判断モデルファミリーです。ルーターは HTTP 経由で呼び出すだけです。
-
-```bash
-uv run --extra serve python -m kev.serve --run jaredpalmer/kev-4b@v1.0   # http://127.0.0.1:8008
-REASONING_ROUTER_CLASSIFIER=kev reasoning-router
-```
-
-固定バージョン、確認済みの HTTP コントラクト、認証、制限、まだ検証されていない事項については [docs/proposals/kev.md](docs/proposals/kev.md) を参照してください。
-
-### OpenAI Decisions
-
-`openai-decisions` 分類器は、ご自身の OpenAI API キーで OpenAI の Decisions API（パブリックベータ、モデルは `gpt-6-luna`）を呼び出します。
-
-```bash
-REASONING_ROUTER_CLASSIFIER=openai-decisions \
-REASONING_ROUTER_CLASSIFIER_API_KEY="$OPENAI_API_KEY" \
-reasoning-router
-```
-
-モックしたレスポンスに対してのみテストされており、実環境での互換性と推論強度の選択品質は未検証です。プライバシーの境界、リージョナルエンドポイント、コストについては
-[packages/classifiers](packages/classifiers/README_JA.md#openai-decisions-provider-openai-decisions)
-を参照してください。
-
-### CLM
-
-[CLM](https://github.com/Contrastive-LM/CLM) は、自分で `clm-serve` を使って動かす判断モデルです。`clm-serve` には、同じく自分で動かす別のプーリングバックエンド（Qwen3-8B の埋め込み。例: vLLM）が必要です。ルーターは `clm-serve` を HTTP 経由で呼び出すだけです。
-
-```bash
-vllm serve Qwen/Qwen3-8B --served-model-name qwen3-8b --runner pooling --max-model-len 2048 --host 127.0.0.1 --port 8090
-clm-serve --host 127.0.0.1 --no-ui   # http://127.0.0.1:8700
-REASONING_ROUTER_CLASSIFIER=clm reasoning-router
-```
-
-デフォルトのベース URL は `http://127.0.0.1:8700` です。`REASONING_ROUTER_CLASSIFIER_API_KEY` は、サーバー側で `CLM_API_KEY` を設定している場合にのみ設定してください。CLM ヘッドは `REASONING_ROUTER_CLASSIFIER_MODEL` で選びます（サーバーのデフォルトは `clm-latest`）。固定バージョン、プーリングバックエンド、2,048 トークンでの切り詰めについては [docs/classifiers/clm.md](docs/classifiers/clm.md) を参照してください。検証したのは API の互換性のみで、推論強度の判断品質は検証していません。
-
-### Microsoft-Decision-1
-
-[Microsoft-Decision-1](https://learn.microsoft.com/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision) は、Microsoft Foundry 上で提供される Microsoft の判断モデルです。ご自身の Foundry リソースにデプロイし、デプロイの詳細ページに表示されるリソースエンドポイント、デプロイ名、API キーを使用します。
-
-```bash
-REASONING_ROUTER_CLASSIFIER=microsoft-decision \
-REASONING_ROUTER_CLASSIFIER_BASE_URL=https://<resource>.services.ai.azure.com \
-REASONING_ROUTER_CLASSIFIER_MODEL=<deployment-name> \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<foundry-api-key> \
-reasoning-router
-```
-
-3 つの設定はすべて必須です。サポートされるのは API キーのみで、Microsoft Entra ID トークンはサポートされません。モックしたレスポンスに対してのみテストされており、実環境での互換性と推論強度の選択品質は未検証です。詳細は
-[packages/classifiers](packages/classifiers/README_JA.md#microsoft-decision-1-provider-microsoft-decision)
-を参照してください。
-
-### Liquid d1
-
-[Liquid d1](https://docs.liquid.ai/lfm/models/d1) は、Liquid AI のホスト型の判断モデルです。[console.liquid.ai](https://console.liquid.ai) でキーを作成し、次のように実行します。
-
-```bash
-REASONING_ROUTER_CLASSIFIER=liquid \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<liquid-key> \
-reasoning-router
-```
-
-代わりに Vercel AI Gateway のキーを使う場合は、`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe` も設定します。Liquid の無料のテキスト専用モデルを使うには、`REASONING_ROUTER_CLASSIFIER_MODEL=d1:free` を設定します。モックしたレスポンスに対してのみテストされており、実環境での互換性と推論強度の選択品質は未検証です。詳細は
-[packages/classifiers](packages/classifiers/README_JA.md#liquid-d1-provider-liquid)
-を参照してください。
-
-### SGLang
-
-[SGLang](https://docs.sglang.io/docs/supported-models/decision_models) は、チャットモデル（v0.5.21 以降）や、PPLX-Decider のような判断チェックポイント（nightly ビルド）向けに System One エンドポイントを提供します。サーバーは自分で動かします。ルーターは HTTP 経由で呼び出すだけです。
-
-```bash
-python -m sglang.launch_server --model-path Qwen/Qwen3.8-27B --host 127.0.0.1 --port 30000
-REASONING_ROUTER_CLASSIFIER=sglang reasoning-router
-```
-
-デフォルトのベース URL は `http://127.0.0.1:30000` です。`REASONING_ROUTER_CLASSIFIER_API_KEY` は、サーバーを `--api-key` 付きで起動している場合にのみ設定してください。固定バージョン、モデルとテンプレートの制限、およびチャットモデルの次トークンスコアと較正済みの判断チェックポイントの違いについては [docs/classifiers/sglang.md](docs/classifiers/sglang.md) を参照してください。検証したのは API の互換性のみで、推論強度の判断品質は検証していません。
 
 <a id="gemini-decision-1"></a>
-### Gemini Decision 1
-
-`gemini-decision` プリセットは非推奨です。`vercel` を使い、モデルに
-`google/gemini-decision-1` を指定してください。[移行例](packages/classifiers/README_JA.md#gemini-decision-1)を参照してください。
+OpenRouter の場合は `openrouter`、OpenRouter キー、`~typesafe/jev-latest` などのモデル ID を指定します。どちらも `baseUrl` は指定しません。ゲートウェイが最初のリクエストで ID を確認します。[失敗時の挙動](packages/classifiers/README_JA.md#hosted-decision-models)と [`gemini-decision` からの移行](packages/classifiers/README_JA.md#gemini-decision-1)も参照してください。
 
 <a id="supported-models"></a>
+<a id="built-in-generation-models"></a>
 
-## 対応モデル
+## 組み込みの生成モデル
 
-ルーターは、これら以外のモデルをローカルで拒否します。お使いのアップストリームアカウントでそのモデルを利用できるかどうかは、別の問題です。追加のプロファイルは OpenCode プラグイン（`modelProfiles`）またはプロキシ（`REASONING_ROUTER_MODEL_PROFILES`）で設定できます。プラグインとプロキシの README を参照してください。
+ルーターは生成モデル ID をローカルで確認します。表にない互換モデルを使うには、[OpenCode](packages/opencode/README_JA.md)（`modelProfiles`）または[プロキシ](packages/proxy/README_JA.md)（`REASONING_ROUTER_MODEL_PROFILES`）にプロファイルを追加してください。上流のアカウントでそのモデルを利用できる必要があります。
 
 | モデル | ID | API | 推論強度 | ベースの推論強度 | Pi |
 | --- | --- | --- | --- | --- | --- |

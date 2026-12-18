@@ -8,6 +8,8 @@
 
 **품질은 그대로, 추론 비용은 줄입니다.** `reasoning-router`는 코딩 세션의 각 단계에 얼마나 많은 추론이 필요한지 분류기에 물어봅니다. 덕분에 추론 수준(effort)을 직접 바꾸지 않아도 하나의 강력한 모델로 빠른 수정과 어려운 디버깅을 모두 처리할 수 있습니다. OpenCode, Pi, Codex CLI, 그리고 로컬 프록시와 통신할 수 있는 모든 클라이언트에서 동작하며, 분류기는 원하는 것을 선택할 수 있습니다.
 
+**생성 모델**은 답변을 작성하고 **결정 모델**은 추론 수준을 선택합니다. [Vercel AI Gateway 또는 OpenRouter](#classifiers)를 쓰면 라우터를 업데이트하지 않고 ID만 바꿔서 새 호환 결정 모델을 사용해 볼 수 있습니다.
+
 ![추론 수준 라우팅 예시: 분류기가 이름 변경에는 추론 수준을 낮추고 경쟁 상태 디버깅에는 높은 추론 수준을 유지합니다.](assets/readme.gif)
 
 GPT-6 Astra에서 진행한 SWE-bench Verified 평가에서, Jev로 라우팅한 추론 수준은 고정 `high` 추론 수준이 해결한 작업을 모두 해결했으며, 절감 폭은 작업 난이도에 따라 달랐습니다. 짧은 Flask 수정에서는 Jev가 출력 토큰을 **52% 적게** 사용했고(추론 포함) 약 절반의 시간에 끝났습니다. 더 어려운 Django 및 pytest 이슈에서는 출력이 5–7% 줄어드는 데 그쳤고 시간 변화는 10% 미만이었습니다. 이는 선별한 몇 가지 작업의 결과이므로, 예상 절감치가 아니라 예시로 봐 주세요.
@@ -66,6 +68,11 @@ wire_api = "responses"
 
 ## 동작 방식
 
+```text
+단계 → 라우터 → 길이가 제한된 요약 → 분류기 → 추론 수준
+       라우터 → 기존 접두부 + 추론 수준 업데이트 → 생성 모델
+```
+
 라우터는 각 기본(primary) 요청마다 다음을 수행합니다.
 
 1. 최근 대화의 요약(길이 제한 있음)을 분류기에 보내면, 분류기가 추론 수준을 선택합니다(예: 이름 변경에는 `low`, 실패하는 테스트에는 `high`).
@@ -91,7 +98,7 @@ wire_api = "responses"
 ## alpha 제한 사항
 
 - **테스트 환경:** Node.js 24.x, OpenCode V2 2.0.18, Pi 1.0.4, Codex CLI 0.159.0 및 0.161.0(프록시 경유). 다른 버전도 동작할 수 있지만 테스트되지 않았습니다.
-- **모델:** [지원 모델](#supported-models)에 나열된 모델만 지원합니다. 그 외 모델은 로컬에서 거부됩니다. Pi는 Claude 모델만 라우팅합니다.
+- **모델:** OpenCode와 프록시는 사용자 지정 프로필을 지원합니다. Pi는 [지원하는 기본 제공 Claude 모델](#supported-models)만 라우팅합니다.
 - **분류기:** 라우터는 설정된 분류기에 물어보고 그 답을 적용할 뿐이며, 사용자의 워크로드에서 분류기가 추론 수준을 얼마나 잘 선택하는지에 대해서는 어떠한 보장도 하지 않습니다.
 - **프록시:** 신뢰할 수 있는 로컬 환경에서만 사용해야 합니다. 자세한 내용은 [신뢰 모델](packages/proxy/README_KO.md#trust-model)을 참조하세요.
 
@@ -108,7 +115,7 @@ wire_api = "responses"
 
 - [`@reasoning-router/core`](packages/core/README_KO.md): 하네스와 분류기에 독립적인 공유 라우터.
 - [`@reasoning-router/opencode`](packages/opencode/README_KO.md): OpenCode V2 플러그인.
-- [`@reasoning-router/classifiers`](packages/classifiers/README_KO.md): 분류기(Jev, Cloudflare Clef, Laya, Kev, OpenAI Decisions, CLM, Microsoft-Decision-1, Liquid d1, SGLang, Vercel AI Gateway, OpenRouter). `classifier.provider`로 선택합니다.
+- [`@reasoning-router/classifiers`](packages/classifiers/README_KO.md): `classifier.provider`로 선택하는 결정 모델 제공업체입니다.
 - [`@reasoning-router/pi`](packages/pi/README_KO.md): Pi 확장 프로그램(현재는 Claude 모델만 지원).
 - [`@reasoning-router/proxy`](packages/proxy/README_KO.md): 독립 실행형 Responses/Messages 프록시(명령어 `reasoning-router`).
 
@@ -118,155 +125,32 @@ wire_api = "responses"
 
 ## 분류기
 
-분류기는 `REASONING_ROUTER_CLASSIFIER`(프록시와 Pi) 또는 플러그인의 `classifier.provider` 옵션(OpenCode)으로 선택합니다. 아래 예시는 프록시를 사용합니다. OpenCode 플러그인은 `classifier.apiKey`, `classifier.baseUrl`, `classifier.accountId`, `classifier.model`로 같은 설정을 받으며, 지정하지 않으면 이 환경 변수들로 폴백합니다. 모든 설정은 [docs/environment.md](docs/environment.md)와 [`@reasoning-router/classifiers`](packages/classifiers/README_KO.md)를 참조하세요.
+대화 요약을 보낼 곳을 선택하세요. 기본값은 Jev입니다. 인증 정보, 엔드포인트 및 제한 사항은 [제공업체 설정](packages/classifiers/README_KO.md)을 참고하세요.
 
-### Jev (기본값)
+| 연결 방식 | `classifier.provider` | 모델 선택 |
+| --- | --- | --- |
+| 게이트웨이 | `vercel`, `openrouter` | `choice`를 지원하는 호환 결정 모델 ID |
+| TypeSafe 또는 Vercel | `jev` | TypeSafe 기본값은 `jev-latest`이며 `jev-1.16.0` 등으로 버전 고정 가능 |
+| 제공업체별 프리셋 | `clef`, `openai-decisions`, `microsoft-decision`, `liquid` | 각 제공업체의 모델 또는 배포 설정 참고 |
+| 자체 호스팅 | `laya`, `kev`, `clm`, `sglang` | 직접 서버를 실행하고 체크포인트 선택 |
 
-[Jev](https://typesafe.ai/)는 TypeSafe가 제공하는 호스팅형 결정 모델입니다. TypeSafe API 키를 발급받은 뒤 다음을 실행하세요.
-
-```bash
-REASONING_ROUTER_CLASSIFIER=jev \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<typesafe-key> \
-reasoning-router
-```
-
-[TypeSafe 버전](https://docs.typesafe.ai/models)을 고정하려면
-`REASONING_ROUTER_CLASSIFIER_MODEL=jev-1.16.0`을 설정하세요. 기본값은 `jev-latest`입니다.
-Vercel AI Gateway 키를 대신 사용하려면 모델을 설정하지 않은 채로 두고
-`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe`를 설정하세요.
-
-### Vercel AI Gateway와 OpenRouter
-
-게이트웨이의 키와 `choice`를 지원하는 결정 모델 ID를 사용하세요.
-`REASONING_ROUTER_CLASSIFIER_BASE_URL`은 설정하지 마세요. 예를 들어 `AI_GATEWAY_API_KEY`에
-Vercel AI Gateway 키가 있다면 다음과 같이 합니다.
+예를 들어 프록시나 Pi를 시작하기 전에 다음 변수를 설정하세요. OpenCode에서는 `classifier.provider`, `classifier.apiKey`, `classifier.model` 또는 같은 [환경 변수](docs/environment.md)를 사용할 수 있습니다.
 
 ```bash
-REASONING_ROUTER_CLASSIFIER=vercel \
-REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY" \
-REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1 \
-reasoning-router
+export REASONING_ROUTER_CLASSIFIER=vercel
+export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
+export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-2
 ```
-
-OpenRouter에서는 `openrouter`, OpenRouter 키, 그리고 `~typesafe/jev-latest` 같은 ID를 사용하세요.
-모델 ID만 바꾸면 같은 게이트웨이에서 호환되는 다른 모델을 시험해 볼 수 있습니다.
-[설정 및 실패 시 동작](packages/classifiers/README_KO.md#hosted-decision-models)을 참조하세요.
-
-### Cloudflare Clef
-
-[Clef](https://developers.cloudflare.com/workers-ai/models/clef/)는 Cloudflare Workers AI에서 실행됩니다. Workers AI 권한이 있는 Cloudflare API 토큰을 만든 뒤 다음을 실행하세요.
-
-```bash
-REASONING_ROUTER_CLASSIFIER=clef \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<cloudflare-token> \
-REASONING_ROUTER_CLASSIFIER_ACCOUNT_ID=<cloudflare-account-id> \
-REASONING_ROUTER_CLASSIFIER_MODEL=clef \
-reasoning-router
-```
-
-`REASONING_ROUTER_CLASSIFIER_MODEL`은 `clef`, `clef-omni` 또는 `clef-flash`로 설정하세요. 이 설정은 필수입니다.
-
-### Laya
-
-[Laya](https://huggingface.co/convaiinnovations/laya)는 직접 실행하는 오픈 소스 Jev 호환 결정 모델입니다. 라우터는 HTTP로 호출만 할 뿐, 모델을 설치하거나 로드하지 않습니다. Laya의 `laya-serve`를 시작한 다음 라우터가 그곳을 바라보도록 설정하세요.
-
-```bash
-pip install "laya[serve]"
-LAYA_HOST=127.0.0.1 LAYA_PRELOAD=1 laya-serve   # http://127.0.0.1:8000
-REASONING_ROUTER_CLASSIFIER=laya reasoning-router
-```
-
-기본 base URL은 `http://127.0.0.1:8000`입니다. 원격 서버는 HTTPS를 사용해야 합니다. `REASONING_ROUTER_CLASSIFIER_API_KEY`는 서버에서 `LAYA_API_KEY`를 설정한 경우에만 설정하세요. 체크포인트(`english`, `multilingual`, `typed-decisions`)는 `REASONING_ROUTER_CLASSIFIER_MODEL`로 선택합니다.
-
-### Kev
-
-[Kev](https://github.com/jaredpalmer/kev)는 `kev.serve`로 직접 실행하는 오픈 소스 Jev 호환 결정 모델 제품군입니다. 라우터는 HTTP로 호출만 합니다.
-
-```bash
-uv run --extra serve python -m kev.serve --run jaredpalmer/kev-4b@v1.0   # http://127.0.0.1:8008
-REASONING_ROUTER_CLASSIFIER=kev reasoning-router
-```
-
-고정된 버전, 확인된 HTTP 계약, 인증, 제한 사항, 아직 검증되지 않은 사항은 [docs/proposals/kev.md](docs/proposals/kev.md)를 참조하세요.
-
-### OpenAI Decisions
-
-`openai-decisions` 분류기는 사용자의 OpenAI API 키로 OpenAI의 Decisions API(공개 베타, 모델은 `gpt-6-luna`)를 호출합니다.
-
-```bash
-REASONING_ROUTER_CLASSIFIER=openai-decisions \
-REASONING_ROUTER_CLASSIFIER_API_KEY="$OPENAI_API_KEY" \
-reasoning-router
-```
-
-모킹된 응답에 대해서만 테스트되었으며, 실제 환경에서의 호환성과 추론 수준 선택 품질은 검증되지 않았습니다. 개인정보 경계, 리전 엔드포인트, 비용은
-[packages/classifiers](packages/classifiers/README_KO.md#openai-decisions-provider-openai-decisions)를
-참조하세요.
-
-### CLM
-
-[CLM](https://github.com/Contrastive-LM/CLM)은 `clm-serve`로 직접 실행하는 결정 모델입니다. `clm-serve`에는 마찬가지로 직접 실행하는 별도의 풀링 백엔드(Qwen3-8B 임베딩, 예: vLLM)가 필요합니다. 라우터는 `clm-serve`를 HTTP로 호출만 합니다.
-
-```bash
-vllm serve Qwen/Qwen3-8B --served-model-name qwen3-8b --runner pooling --max-model-len 2048 --host 127.0.0.1 --port 8090
-clm-serve --host 127.0.0.1 --no-ui   # http://127.0.0.1:8700
-REASONING_ROUTER_CLASSIFIER=clm reasoning-router
-```
-
-기본 base URL은 `http://127.0.0.1:8700`입니다. `REASONING_ROUTER_CLASSIFIER_API_KEY`는 서버에서 `CLM_API_KEY`를 설정한 경우에만 설정하세요. CLM 헤드는 `REASONING_ROUTER_CLASSIFIER_MODEL`로 선택합니다(서버 기본값은 `clm-latest`). 고정된 버전, 풀링 백엔드, 2,048 토큰 잘라내기는 [docs/classifiers/clm.md](docs/classifiers/clm.md)를 참조하세요. 검증된 것은 API 호환성뿐이며, 추론 수준 결정의 품질은 검증되지 않았습니다.
-
-### Microsoft-Decision-1
-
-[Microsoft-Decision-1](https://learn.microsoft.com/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision)은 Microsoft Foundry에서 제공하는 Microsoft의 결정 모델입니다. 사용자의 Foundry 리소스에 배포한 뒤, 배포 세부 정보 페이지에 표시된 리소스 엔드포인트, 배포 이름, API 키를 사용하세요.
-
-```bash
-REASONING_ROUTER_CLASSIFIER=microsoft-decision \
-REASONING_ROUTER_CLASSIFIER_BASE_URL=https://<resource>.services.ai.azure.com \
-REASONING_ROUTER_CLASSIFIER_MODEL=<deployment-name> \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<foundry-api-key> \
-reasoning-router
-```
-
-세 가지 설정은 모두 필수입니다. API 키만 지원되며 Microsoft Entra ID 토큰은 지원되지 않습니다. 모킹된 응답에 대해서만 테스트되었으며, 실제 환경에서의 호환성과 추론 수준 선택 품질은 검증되지 않았습니다. 자세한 내용은
-[packages/classifiers](packages/classifiers/README_KO.md#microsoft-decision-1-provider-microsoft-decision)를
-참조하세요.
-
-### Liquid d1
-
-[Liquid d1](https://docs.liquid.ai/lfm/models/d1)은 Liquid AI가 제공하는 호스팅형 결정 모델입니다. [console.liquid.ai](https://console.liquid.ai)에서 키를 만든 뒤 다음과 같이 실행하세요.
-
-```bash
-REASONING_ROUTER_CLASSIFIER=liquid \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<liquid-key> \
-reasoning-router
-```
-
-대신 Vercel AI Gateway 키를 사용하려면 `REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe`도 설정하세요. Liquid의 무료 텍스트 전용 모델을 사용하려면 `REASONING_ROUTER_CLASSIFIER_MODEL=d1:free`로 설정하세요. 모킹된 응답에 대해서만 테스트되었으며, 실제 환경에서의 호환성과 추론 수준 선택 품질은 검증되지 않았습니다. 자세한 내용은
-[packages/classifiers](packages/classifiers/README_KO.md#liquid-d1-provider-liquid)를
-참조하세요.
-
-### SGLang
-
-[SGLang](https://docs.sglang.io/docs/supported-models/decision_models)은 채팅 모델(v0.5.21 이상)과 PPLX-Decider 같은 결정 체크포인트(nightly 빌드)를 위한 System One 엔드포인트를 제공합니다. 서버는 직접 실행하며, 라우터는 HTTP로 호출만 합니다.
-
-```bash
-python -m sglang.launch_server --model-path Qwen/Qwen3.8-27B --host 127.0.0.1 --port 30000
-REASONING_ROUTER_CLASSIFIER=sglang reasoning-router
-```
-
-기본 base URL은 `http://127.0.0.1:30000`입니다. `REASONING_ROUTER_CLASSIFIER_API_KEY`는 서버를 `--api-key`로 실행하는 경우에만 설정하세요. 고정된 버전, 모델 및 템플릿 제한 사항, 그리고 채팅 모델의 next-token 점수와 보정된 결정 체크포인트의 차이는 [docs/classifiers/sglang.md](docs/classifiers/sglang.md)를 참조하세요. 검증된 것은 API 호환성뿐이며, 추론 수준 결정의 품질은 검증되지 않았습니다.
 
 <a id="gemini-decision-1"></a>
-### Gemini Decision 1
-
-`gemini-decision` 프리셋은 지원 중단 예정입니다. `vercel`을 사용하고 모델은
-`google/gemini-decision-1`로 설정하세요. [마이그레이션 예시](packages/classifiers/README_KO.md#gemini-decision-1)를 참조하세요.
+OpenRouter에서는 `openrouter`, OpenRouter 키와 `~typesafe/jev-latest` 같은 모델 ID를 지정하세요. 두 게이트웨이 모두 `baseUrl`은 생략하세요. 게이트웨이가 첫 요청에서 ID를 확인합니다. [실패 시 동작](packages/classifiers/README_KO.md#hosted-decision-models)과 [`gemini-decision` 마이그레이션](packages/classifiers/README_KO.md#gemini-decision-1)을 참고하세요.
 
 <a id="supported-models"></a>
+<a id="built-in-generation-models"></a>
 
-## 지원 모델
+## 기본 제공 생성 모델
 
-라우터는 이 목록에 없는 모델을 로컬에서 거부합니다. 사용자의 업스트림 계정에서 해당 모델을 사용할 수 있는지는 별개의 문제입니다. 추가 프로필은 OpenCode 플러그인(`modelProfiles`) 또는 프록시(`REASONING_ROUTER_MODEL_PROFILES`)에서 설정할 수 있습니다. 플러그인과 프록시 README를 참조하세요.
+라우터는 생성 모델 ID를 로컬에서 확인합니다. 표에 없는 호환 모델은 [OpenCode](packages/opencode/README_KO.md)의 `modelProfiles` 또는 [프록시](packages/proxy/README_KO.md)의 `REASONING_ROUTER_MODEL_PROFILES`에 프로필을 추가하세요. 업스트림 계정에 해당 모델의 접근 권한이 있어야 합니다.
 
 | 모델 | ID | API | 추론 수준 | 기본 추론 수준 | Pi |
 | --- | --- | --- | --- | --- | --- |
