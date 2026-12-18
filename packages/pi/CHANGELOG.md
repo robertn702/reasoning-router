@@ -1,5 +1,12 @@
 # @reasoning-router/pi
 
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [69c7c35]
+  - @reasoning-router/classifiers@0.10.0
+
 ## 0.2.3
 
 ### Patch Changes

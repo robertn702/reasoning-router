@@ -1,5 +1,12 @@
 # @reasoning-router/opencode
 
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [69c7c35]
+  - @reasoning-router/classifiers@0.10.0
+
 ## 0.2.2
 
 ### Patch Changes
