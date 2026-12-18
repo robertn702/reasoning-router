@@ -1,5 +1,11 @@
 # @reasoning-router/core
 
+## 0.4.1
+
+### Patch Changes
+
+- 7800517: Register `gpt-6.3-astra` (efforts low through max, base effort medium), so the OpenCode plugin and the proxy accept it on `/v1/responses` instead of returning a local `400`.
+
 ## 0.4.0
 
 ### Minor Changes

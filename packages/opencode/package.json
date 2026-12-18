@@ -1,6 +1,6 @@
 {
   "name": "@reasoning-router/opencode",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Adaptive per-step reasoning effort for OpenCode V2",
   "type": "module",
   "license": "MIT",
@@ -41,7 +41,7 @@
   },
   "dependencies": {
     "@reasoning-router/classifiers": "^0.9.0",
-    "@reasoning-router/core": "^0.4.0",
+    "@reasoning-router/core": "^0.4.1",
     "zod": "^4.6.5"
   },
   "devDependencies": {
