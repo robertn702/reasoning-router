@@ -2,6 +2,7 @@ import type { ClassifierState } from "./classifier.js";
 import {
   type Effort,
   findModel,
+  MODELS,
   type ModelProfile,
   type Provider,
 } from "./models.js";
@@ -48,8 +49,11 @@ export function wireFor(provider: Provider): WireAdapter {
   return provider === "anthropic" ? anthropicWire : openaiWire;
 }
 
-export function resolveModel(body: unknown): ModelProfile {
-  const model = isRecord(body) ? findModel(body.model) : undefined;
+export function resolveModel(
+  body: unknown,
+  models: readonly ModelProfile[] = MODELS,
+): ModelProfile {
+  const model = isRecord(body) ? findModel(body.model, models) : undefined;
   if (!model)
     throw new UnsupportedInputError(
       "request.model must name an exact registered model",

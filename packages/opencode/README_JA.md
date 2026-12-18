@@ -53,6 +53,30 @@
 
 `profiles.<name>.model` は `wrap` のいずれかの参照である必要があります。プロファイル名は `reasoning-router/<name>` として提供されるため、スラッシュや空白を含められず、登録済みモデル ID と一致できません。プロファイルは分類器への指示だけを変更します。上流のモデルとリクエストはラップしたモデルと同じです。プロファイルを使用した場合、各 `ReasoningDecision` イベントはプロファイル名を `profile` として記録します。指示を受け付けられない分類器では、設定エラーでプロファイルオプションを拒否します。`fixedEffort` を使用すると分類器は呼ばれないため、プロファイルの指示は効果を持ちません。
 
+<a id="custom-model-profiles"></a>
+## カスタムモデルプロファイル
+
+組み込みレジストリにないモデルをラップするには、ソース参照を `wrap` に追加し、`modelProfiles` にプロファイルを宣言します:
+
+```jsonc
+{
+  "plugins": [{ "package": "@reasoning-router/opencode", "options": {
+    "wrap": { "anthropic": ["anthropic/claude-fable-5-2"] },
+    "modelProfiles": {
+      "claude-fable-5-2": {
+        "provider": "anthropic",
+        "name": "Claude Fable 5.2",
+        "supportedEfforts": ["low", "medium", "high", "xhigh", "max"],
+        "defaultBaseEffort": "high"
+      }
+    }
+  }}],
+  "model": "reasoning-router/claude-fable-5-2"
+}
+```
+
+各エントリには `provider`、`supportedEfforts`、`defaultBaseEffort` が必要です。`name` は省略可能で、デフォルトはモデル ID です。設定する ID はスラッシュや空白を含められず、組み込みモデル ID と衝突できません。設定した各プロファイルは、選択された `baseEffort`、`fixedEffort`、`fallbackEffort` をサポートする必要があります。
+
 OpenAI Decisions（パブリックベータ）を使う場合は、`classifier` ブロックを次のように置き換えます。
 
 ```jsonc
@@ -73,6 +97,7 @@ OpenAI Decisions（パブリックベータ）を使う場合は、`classifier` 
 | `classifier.timeoutMs` | `4000` | リトライを含む、分類全体の時間予算。 |
 | `wrap` | なし | `openai`/`anthropic` のソース参照を持つ、空でないオブジェクト。必須。 |
 | `profiles` | なし | 分類器への指示を持つ名前付きエイリアス（[プロファイル](#profiles)を参照）。 |
+| `modelProfiles` | なし | 追加のモデル ID と推論強度プロファイル（[カスタムモデルプロファイル](#custom-model-profiles)を参照）。 |
 | `decisionsLogPath` | オフ | `ReasoningDecision` の JSONL を書き出す絶対パス。 |
 | `baseEffort` | プロファイルのデフォルト | レスポンスで報告される、リクエストレベルの推論強度。 |
 | `fixedEffort` | なし | 分類器をスキップし、常にこの推論強度を使用します。 |

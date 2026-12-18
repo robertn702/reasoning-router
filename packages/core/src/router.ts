@@ -56,6 +56,7 @@ export interface RouterOptions {
   baseEffort?: Effort;
   selectEffort: EffortSelector;
   onEvidence?: (evidence: Evidence) => void;
+  models?: readonly ModelProfile[];
 }
 
 export interface RouterRequest {
@@ -92,7 +93,7 @@ export class ResponsesRouter {
     value: unknown,
     request: RouterRequest,
   ): Promise<PreparedRequest | null> {
-    const model = resolveModel(value);
+    const model = resolveModel(value, this.options.models);
     const body = validateRequest(value, model, request.provider);
     const adapter = wireFor(model.provider);
     let decision: EffortDecision;

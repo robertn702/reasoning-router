@@ -53,6 +53,30 @@
 
 `profiles.<name>.model`은 `wrap` 참조 중 하나여야 합니다. 프로필 이름은 `reasoning-router/<name>`으로 제공되므로 슬래시나 공백을 포함할 수 없고 등록된 모델 ID와 같을 수 없습니다. 프로필은 분류기 지침만 바꿉니다. 업스트림 모델과 요청은 래핑된 모델과 같습니다. 프로필을 사용하면 각 `ReasoningDecision` 이벤트가 프로필 이름을 `profile`로 기록합니다. 지침을 받을 수 없는 분류기는 설정 오류로 프로필 옵션을 거부합니다. `fixedEffort`를 사용하면 분류기를 호출하지 않으므로 프로필 지침은 적용되지 않습니다.
 
+<a id="custom-model-profiles"></a>
+## 사용자 지정 모델 프로필
+
+내장 레지스트리에 없는 모델을 래핑하려면 소스 참조를 `wrap`에 추가하고 `modelProfiles`에 프로필을 선언하세요:
+
+```jsonc
+{
+  "plugins": [{ "package": "@reasoning-router/opencode", "options": {
+    "wrap": { "anthropic": ["anthropic/claude-fable-5-2"] },
+    "modelProfiles": {
+      "claude-fable-5-2": {
+        "provider": "anthropic",
+        "name": "Claude Fable 5.2",
+        "supportedEfforts": ["low", "medium", "high", "xhigh", "max"],
+        "defaultBaseEffort": "high"
+      }
+    }
+  }}],
+  "model": "reasoning-router/claude-fable-5-2"
+}
+```
+
+각 항목에는 `provider`, `supportedEfforts`, `defaultBaseEffort`가 필요합니다. `name`은 선택 사항이며 기본값은 모델 ID입니다. 설정한 ID는 슬래시나 공백을 포함할 수 없으며 내장 모델 ID와 충돌할 수 없습니다. 설정한 모든 프로필은 선택한 `baseEffort`, `fixedEffort`, `fallbackEffort`를 지원해야 합니다.
+
 OpenAI Decisions(공개 베타)를 사용하려면 `classifier` 블록을 다음으로 바꾸세요.
 
 ```jsonc
@@ -73,6 +97,7 @@ OpenAI Decisions(공개 베타)를 사용하려면 `classifier` 블록을 다음
 | `classifier.timeoutMs` | `4000` | 재시도를 포함한 전체 분류 시간 예산. |
 | `wrap` | 없음 | `openai`/`anthropic` 소스 참조로 이루어진, 비어 있지 않은 필수 객체. |
 | `profiles` | 없음 | 분류기 지침이 있는 이름 지정 별칭([프로필](#profiles) 참조). |
+| `modelProfiles` | 없음 | 추가 모델 ID와 추론 수준 프로필([사용자 지정 모델 프로필](#custom-model-profiles) 참조). |
 | `decisionsLogPath` | 꺼짐 | `ReasoningDecision` JSONL의 절대 경로. |
 | `baseEffort` | 프로필 기본값 | 응답이 보고하는 요청 단위 추론 수준. |
 | `fixedEffort` | 없음 | 분류기를 건너뛰고 항상 이 추론 수준을 사용. |

@@ -292,7 +292,7 @@ REASONING_ROUTER_CLASSIFIER=sglang reasoning-router
 <a id="supported-models"></a>
 ## 支持的模型
 
-路由器会在本地拒绝任何其他模型。你的上游账户能否使用某个模型则是另一回事。
+路由器会在本地拒绝任何其他模型。你的上游账户能否使用某个模型则是另一回事。可以在 OpenCode 插件（`modelProfiles`）或代理（`REASONING_ROUTER_MODEL_PROFILES`）中配置额外的配置档；请参阅插件和代理的 README。
 
 | 模型 | ID | API | 强度 | 基础强度 | Pi |
 | --- | --- | --- | --- | --- | --- |

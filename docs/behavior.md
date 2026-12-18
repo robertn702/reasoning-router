@@ -31,15 +31,16 @@ Reference for the wire behavior shared by the OpenCode plugin and the standalone
   drop injected history). Conflicting caller updates at an insertion boundary
   receive a local `400`. No item fields are silently stripped to make these
   combinations work.
-- Exact registered OpenAI IDs are `gpt-6-astra`, `gpt-6-luna`, `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.2-sol`, and `gpt-6.3-astra`;
+- Built-in registered OpenAI IDs are `gpt-6-astra`, `gpt-6-luna`, `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.2-sol`, and `gpt-6.3-astra`;
   Anthropic `/v1/messages` accepts `claude-fable-5-1`, `claude-mythos-5-1`,
-  `claude-opus-5-5`, `claude-opus-5`, and `claude-sonnet-5-5`. Model/route mismatches are local `400`s.
+  `claude-opus-5-5`, `claude-opus-5`, and `claude-sonnet-5-5`. Configured
+  profiles extend these sets per plugin or proxy configuration. Model/route mismatches are local `400`s.
   Missing, malformed, unknown, and pro IDs fail locally before classification.
-  The plugin exposes only wrapped models; the proxy accepts all registered models.
+  The plugin exposes only wrapped models; the proxy accepts all built-in and configured models.
   `UPSTREAM_MODEL`, `UPSTREAM_MODELS`, and `ALLOWED_MODELS` are rejected at startup
   with value-free diagnostics directing selection through `request.model`.
-  The proxy has no aliases or custom-model overrides; the plugin aliases only
-  configured source models. Upstream entitlement is separate.
+  The proxy has no aliases; its configured profiles extend the accepted model set.
+  The plugin aliases only configured source models. Upstream entitlement is separate.
 - `/v1/models` remains authenticated upstream passthrough: its inventory is not
   the router capability registry. Independent same-model tool continuations are
   supported; arbitrary cross-model encrypted reasoning or response-ID replay is

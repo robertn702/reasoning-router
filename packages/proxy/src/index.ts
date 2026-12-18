@@ -9,6 +9,7 @@ import {
   createConfiguredSelector,
   createDecisionLogger,
   formatEvidence,
+  MODELS,
   upstreamHostname,
 } from "@reasoning-router/core";
 import { loadConfig } from "./config.js";
@@ -33,6 +34,7 @@ Environment:
   REASONING_ROUTER_ANTHROPIC_UPSTREAM_BASE_URL  Optional Anthropic Messages API base URL, e.g. https://api.anthropic.com/v1
   REASONING_ROUTER_ANTHROPIC_UPSTREAM_API_KEY   Required with Anthropic base URL under bearer policy; sent as x-api-key
   REASONING_ROUTER_BASE_EFFORT        Optional base effort override supported by every model
+  REASONING_ROUTER_MODEL_PROFILES     Optional JSON object of additional model profiles
   REASONING_ROUTER_CLASSIFICATION_TIMEOUT_MS     Classifier timeout in milliseconds (default: 4000)
   REASONING_ROUTER_MAX_RETRIES      Additional transient-error attempts (default: 1)
   REASONING_ROUTER_FALLBACK_MODE    fixed (default), previous, or error
@@ -97,6 +99,7 @@ const server = createAppServer({
   upstreamAuth: config.upstreamAuth,
   anthropicUpstream: config.anthropicUpstream,
   baseEffort: config.baseEffort,
+  models: [...MODELS, ...config.modelProfiles],
   maxRequestBytes: config.maxRequestBytes,
   maxInFlight: config.maxInFlight,
   upstreamHeaderTimeoutMs: config.upstreamHeaderTimeoutMs,

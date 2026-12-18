@@ -8,10 +8,14 @@ import {
   createConfiguredSelector,
   createDecisionLogger,
   type EffortSelector,
+  MODELS,
+  type ModelProfile,
   mergeAnthropicBeta,
+  modelProfilesSchema,
   type PreparedRequest,
   type Provider,
   parseConfig,
+  parseModelProfiles,
   pickFetchResponseHeaders,
   ResponsesRouter,
   resolveModel,
@@ -19,6 +23,7 @@ import {
   UsageObserver,
   universalEffort,
   upstreamHostname,
+  validateProfileEfforts,
   validateRequest,
   wireFor,
 } from "@reasoning-router/core";
@@ -90,6 +95,7 @@ const pluginOptionsSchema = z.object({
   upstreamHeaderTimeoutMs: positiveInteger("upstreamHeaderTimeoutMs", 10_000),
   upstreamIdleTimeoutMs: positiveInteger("upstreamIdleTimeoutMs", 60_000),
   profiles: profilesOptionsSchema,
+  modelProfiles: modelProfilesSchema,
   decisionsLogPath: z
     .string("decisionsLogPath must be an absolute path")
     .optional(),
@@ -259,6 +265,13 @@ export function createPluginRuntime(options: unknown): PluginRuntime {
     upstreamHeaderTimeoutMs: headerTimeoutMs,
     upstreamIdleTimeoutMs: idleTimeoutMs,
   } = config;
+  const customProfiles = parseModelProfiles(config.modelProfiles);
+  validateProfileEfforts(customProfiles, [
+    ["baseEffort", baseEffort],
+    ["fixedEffort", fixedEffort],
+    ["fallbackEffort", config.fallbackEffort],
+  ]);
+  const models: readonly ModelProfile[] = [...MODELS, ...customProfiles];
   const hasProfiles =
     config.profiles !== undefined && Object.keys(config.profiles).length > 0;
   const selectEffort: EffortSelector =
@@ -278,6 +291,7 @@ export function createPluginRuntime(options: unknown): PluginRuntime {
     baseEffort,
     selectEffort,
     onEvidence,
+    models,
   });
   // Each open exchange's controller maps to its incoming request. Undici follows a
   // Request's init signal through a weak reference, and the host drops the original
@@ -386,7 +400,7 @@ export function createPluginRuntime(options: unknown): PluginRuntime {
         );
       }
       // Validate before reading optional fields or calling the classifier.
-      const model = resolveModel(body);
+      const model = resolveModel(body, models);
       const record = validateRequest(body, model, provider);
       const credential =
         provider === "anthropic"

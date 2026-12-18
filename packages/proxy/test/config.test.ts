@@ -86,6 +86,57 @@ describe("Jev connection", () => {
   });
 });
 
+describe("custom model profiles", () => {
+  const profiles = {
+    "claude-fable-5-2": {
+      provider: "anthropic",
+      name: "Claude Fable 5.2",
+      supportedEfforts: ["low", "medium", "high", "xhigh", "max"],
+      defaultBaseEffort: "high",
+    },
+  };
+  it("parses configured profiles from JSON", () => {
+    expect(
+      load({
+        REASONING_ROUTER_MODEL_PROFILES: JSON.stringify(profiles),
+      }).modelProfiles,
+    ).toMatchObject([
+      {
+        id: "claude-fable-5-2",
+        provider: "anthropic",
+        name: "Claude Fable 5.2",
+        defaultBaseEffort: "high",
+      },
+    ]);
+  });
+  it("rejects invalid profile JSON, definitions, and policy efforts", () => {
+    expect(() => load({ REASONING_ROUTER_MODEL_PROFILES: "{" })).toThrow(
+      "REASONING_ROUTER_MODEL_PROFILES must be valid JSON",
+    );
+    expect(() =>
+      load({
+        REASONING_ROUTER_MODEL_PROFILES: JSON.stringify({
+          "claude-fable-5-2": {
+            ...profiles["claude-fable-5-2"],
+            provider: "google",
+          },
+        }),
+      }),
+    ).toThrow("provider must be openai or anthropic");
+    expect(() =>
+      load({
+        REASONING_ROUTER_MODEL_PROFILES: JSON.stringify({
+          "claude-fable-5-2": {
+            ...profiles["claude-fable-5-2"],
+            supportedEfforts: ["low", "medium", "max"],
+            defaultBaseEffort: "medium",
+          },
+        }),
+      }),
+    ).toThrow("does not support fallbackEffort high");
+  });
+});
+
 describe("resource limit configuration", () => {
   it("uses bounded defaults and accepts positive overrides", () => {
     const defaults = load({});
