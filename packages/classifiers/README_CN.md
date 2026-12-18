@@ -33,7 +33,7 @@ reasoning-router 的推理强度分类器。每个分类器都通过普通的 `f
 | 字段 | 默认值 | 用途 |
 | --- | --- | --- |
 | `apiKey` | 无 | 必填。使用所选网关的 API 密钥。 |
-| `model` | 无 | 必填。支持 `choice` 的非空白决策模型 ID，例如 Vercel 上的 `google/gemini-decision-1` 或 OpenRouter 上的 `~typesafe/jev-latest`。 |
+| `model` | 无 | 必填。支持 `choice` 的非空白决策模型 ID，例如 Vercel 上的 `google/gemini-decision-2` 或 OpenRouter 上的 `~typesafe/jev-latest`。 |
 | `timeoutMs` | `4000` | 分类的总预算，含重试。 |
 
 请不要设置 `baseUrl`。两个 provider 都会拒绝覆盖，并拒绝重定向。路由器会把该 ID

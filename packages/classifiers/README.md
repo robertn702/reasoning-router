@@ -34,7 +34,7 @@ Both send the bounded conversation summary and one `choice` question to a fixed 
 | Field | Default | Purpose |
 | --- | --- | --- |
 | `apiKey` | none | Required. Use the selected gateway's API key. |
-| `model` | none | Required. A nonblank decision model ID that supports `choice`, e.g. `google/gemini-decision-1` on Vercel or `~typesafe/jev-latest` on OpenRouter. |
+| `model` | none | Required. A nonblank decision model ID that supports `choice`, e.g. `google/gemini-decision-2` on Vercel or `~typesafe/jev-latest` on OpenRouter. |
 | `timeoutMs` | `4000` | Total classification budget, including retries. |
 
 Omit `baseUrl`. Both providers reject overrides and refuse redirects. The router

@@ -32,7 +32,7 @@ reasoning-router의 추론 수준 분류기입니다. 각 분류기는 대상 �
 | 필드 | 기본값 | 용도 |
 | --- | --- | --- |
 | `apiKey` | 없음 | 필수. 선택한 게이트웨이의 API 키를 사용합니다. |
-| `model` | 없음 | 필수. `choice`를 지원하는 비어 있지 않은 결정 모델 ID. 예: Vercel의 `google/gemini-decision-1`, OpenRouter의 `~typesafe/jev-latest`. |
+| `model` | 없음 | 필수. `choice`를 지원하는 비어 있지 않은 결정 모델 ID. 예: Vercel의 `google/gemini-decision-2`, OpenRouter의 `~typesafe/jev-latest`. |
 | `timeoutMs` | `4000` | 재시도를 포함한 전체 분류 시간 예산. |
 
 `baseUrl`은 생략하세요. 두 provider 모두 재정의를 거부하고 리디렉션을 따르지 않습니다. 라우터는 ID를 로컬 카탈로그나 시작 시 조회 없이 그대로 게이트웨이에 전달합니다. 게이트웨이가 별칭을 해석하더라도 결정 로그에는 provider와 요청한 ID가 기록됩니다.

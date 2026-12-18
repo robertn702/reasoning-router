@@ -32,7 +32,7 @@ reasoning-router の推論強度の分類器です。各分類器は、対象モ
 | フィールド | デフォルト | 用途 |
 | --- | --- | --- |
 | `apiKey` | なし | 必須。選択したゲートウェイの API キーを使用します。 |
-| `model` | なし | 必須。`choice` をサポートする、空白でない判断モデル ID。例: Vercel の `google/gemini-decision-1`、OpenRouter の `~typesafe/jev-latest`。 |
+| `model` | なし | 必須。`choice` をサポートする、空白でない判断モデル ID。例: Vercel の `google/gemini-decision-2`、OpenRouter の `~typesafe/jev-latest`。 |
 | `timeoutMs` | `4000` | リトライを含む、分類全体の時間予算。 |
 
 `baseUrl` は設定しないでください。どちらのプロバイダーも上書きを拒否し、リダイレクトにも従いません。ルーターは ID をローカルのカタログや起動時の照会なしにそのままゲートウェイへ渡します。ゲートウェイがエイリアスを解決する場合でも、判断ログには、プロバイダーとリクエストした ID が記録されます。
