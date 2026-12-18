@@ -68,7 +68,7 @@ describe("feedback preview (default)", () => {
     expect(body).toContain(`- Node.js: ${process.version}`);
     expect(body).toContain(`- OS: ${process.platform}`);
     expect(body).toContain("- Timestamp: 2026-01-02T03:04:05.000Z");
-    expect(text).toContain(`gh issue create --repo ${repo} --title`);
+    expect(text).toContain(`gh issue create --repo github.com/${repo} --title`);
   });
 
   it("emits posted:false JSON, also when --post is combined with --dry-run", async () => {
@@ -88,7 +88,7 @@ describe("feedback preview (default)", () => {
         result.body,
       );
       expect(result.command).toBe(
-        `printf '%s' '${result.body}' | gh issue create --repo ${repo} --title 'proxy: hello' --body-file -`,
+        `printf '%s' '${result.body}' | gh issue create --repo github.com/${repo} --title 'proxy: hello' --body-file -`,
       );
     }
   });
@@ -130,7 +130,7 @@ describe("feedback --post", () => {
       "issue",
       "create",
       "--repo",
-      repo,
+      `github.com/${repo}`,
       "--title",
       "proxy: Docs gap",
       "--body-file",
@@ -181,6 +181,21 @@ describe("feedback --post", () => {
 });
 
 describe("feedback input handling", () => {
+  it("rejects terminal controls before previewing or posting", async () => {
+    for (const args of [
+      ["-"],
+      ["-", "--post"],
+      ["msg", "--title", "a\rb"],
+      ["msg", "--command", "\x1b[2J"],
+    ]) {
+      const h = setup({ stdin: "start\x1b[2Jend" });
+      expect(await h.run(args)).toBe(2);
+      expect(h.out).toEqual([]);
+      expect(h.err.join("")).toContain("Remove control characters");
+      expect(h.ghCalls).toEqual([]);
+    }
+  });
+
   it("exits 2 for an empty message, an invalid kind, or an unknown option", async () => {
     for (const argv of [
       ["   "],
@@ -296,7 +311,7 @@ describe("feedback with a fake gh on PATH", () => {
       "issue",
       "create",
       "--repo",
-      repo,
+      `github.com/${repo}`,
       "--title",
       "proxy: post me",
       "--body-file",

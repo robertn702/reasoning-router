@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 
 const repo = "robertn702/reasoning-router";
+const ghRepo = `github.com/${repo}`;
 const kinds = ["bug", "friction", "enhancement"] as const;
 type Kind = (typeof kinds)[number];
 const maxTitleChars = 72;
@@ -18,7 +19,8 @@ export const feedbackHelp = `Feedback:
   The context section records the package version, Node.js version, OS
   platform, and a timestamp. Automatic context metadata never collects
   environment variables or API keys, but the message, title, and --command
-  are sent verbatim, so review them before posting to keep secrets out.
+  are included, so review them before posting to keep secrets out. Remove
+  terminal control sequences from pasted logs before submitting.
 
   GitHub issues are public, so feedback previews by default: it prints the
   title, body, a prefilled new-issue URL, and a ready-to-run gh command, and
@@ -109,6 +111,10 @@ function buildBody(
 const shellQuote = (text: string): string =>
   `'${text.replaceAll("'", `'\\''`)}'`;
 
+// Keep pasted logs from rewriting the preview or disguising the shell command.
+const hasControls = (text: string): boolean =>
+  /[\p{Cc}\p{Bidi_Control}]/u.test(text.replace(/[\n\t]/g, ""));
+
 const parse = (args: string[]) =>
   parseArgs({
     args,
@@ -164,6 +170,11 @@ export async function runFeedback(
     return code;
   };
 
+  argv = argv.map((arg) => arg.replaceAll("\r\n", "\n"));
+  if (argv.some(hasControls)) {
+    json = argv.includes("--json");
+    return fail(2, "Remove control characters from feedback arguments.");
+  }
   const terminator = argv.indexOf("--");
   if (terminator !== -1 && argv.slice(terminator + 1).includes("--dry-run")) {
     json = argv.includes("--json");
@@ -199,18 +210,23 @@ export async function runFeedback(
     (positionals.length === 0 && !io.stdin.isTTY);
   const message = (
     fromStdin ? await readStdin(io.stdin) : positionals.join(" ")
-  ).trim();
+  )
+    .replaceAll("\r\n", "\n")
+    .trim();
+  if (hasControls(message)) {
+    return fail(2, "Remove control characters from feedback input.");
+  }
   if (!message) {
     return fail(2, `A feedback message is required.\nUsage: ${usage}`);
   }
 
   const title = values.title?.trim() || defaultTitle(message);
   const body = buildBody(message, kind, values.command, io.now());
-  const newIssueUrl = `https://github.com/${repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-  const ghArgs = ["issue", "create", "--repo", repo, "--title", title];
+  const newIssueUrl = `https://${ghRepo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  const ghArgs = ["issue", "create", "--repo", ghRepo, "--title", title];
 
   if (!values.post || values["dry-run"]) {
-    const command = `printf '%s' ${shellQuote(body)} | gh issue create --repo ${repo} --title ${shellQuote(title)} --body-file -`;
+    const command = `printf '%s' ${shellQuote(body)} | gh issue create --repo ${ghRepo} --title ${shellQuote(title)} --body-file -`;
     if (json) {
       await io.out(
         `${JSON.stringify({ ok: true, posted: false, repo, title, body, newIssueUrl, command })}\n`,
