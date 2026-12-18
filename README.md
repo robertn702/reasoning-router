@@ -12,6 +12,10 @@ strong model handles quick edits and hard debugging without you switching
 effort levels by hand. It works in OpenCode, Pi, Codex CLI, and any client
 that can talk to a local proxy, with the classifier you choose.
 
+The **generation model** writes the answer. The **decision model** picks the
+effort. With [Vercel AI Gateway or OpenRouter](#classifiers), you can try a
+new compatible decision model by changing its ID without upgrading the router.
+
 ![Illustrative effort routing: a classifier lowers effort for a rename and keeps it high for debugging a race condition.](assets/readme.gif)
 
 In our SWE-bench Verified runs on GPT-6 Astra, Jev-routed effort solved every
@@ -85,6 +89,11 @@ fallback effort (`high` by default).
 
 ## How it works
 
+```text
+Step → router → bounded summary → classifier → effort
+       router → unchanged prefix + effort update → generation model
+```
+
 For each primary request, the router:
 
 1. Sends a bounded summary of the recent conversation to the classifier, which
@@ -127,8 +136,8 @@ edits and tool calls and save high or max for architecture and hard debugging.
 
 - **Tested with:** Node.js 24.x, OpenCode V2 2.0.18, Pi 1.0.4, and Codex CLI
   0.159.0 and 0.161.0 (through the proxy). Other versions may work but are untested.
-- **Models:** only those listed under [Supported models](#supported-models).
-  Other models are rejected locally. Pi routes Claude models only.
+- **Models:** OpenCode and the proxy accept custom profiles. Pi routes only
+  the [built-in Claude models it supports](#supported-models).
 - **Classifiers:** the router asks the configured classifier and applies its
   answer; it makes no claim about how well any classifier picks effort for
   your workload.
@@ -155,10 +164,8 @@ The packages are:
 - [`@reasoning-router/core`](packages/core): the shared, harness- and
   classifier-independent router.
 - [`@reasoning-router/opencode`](packages/opencode): the OpenCode V2 plugin.
-- [`@reasoning-router/classifiers`](packages/classifiers): the
-  classifiers (Jev, Cloudflare Clef, Laya, Kev, OpenAI Decisions, CLM,
-  Microsoft-Decision-1, Liquid d1, SGLang, Vercel AI Gateway, and OpenRouter),
-  selected by `classifier.provider`.
+- [`@reasoning-router/classifiers`](packages/classifiers/README.md): decision
+  model providers selected with `classifier.provider`.
 - [`@reasoning-router/pi`](packages/pi): the Pi extension (Claude models
   only, for now).
 - [`@reasoning-router/proxy`](packages/proxy): the standalone
@@ -170,204 +177,43 @@ the package plan, and the open questions, and
 
 ## Classifiers
 
-Pick a classifier with `REASONING_ROUTER_CLASSIFIER` (proxy and Pi) or the
-plugin's `classifier.provider` option (OpenCode). The examples below use the
-proxy; the OpenCode plugin takes the same settings as `classifier.apiKey`,
-`classifier.baseUrl`, `classifier.accountId`, and `classifier.model`, and
-falls back to these environment variables. See
-[docs/environment.md](docs/environment.md) and
-[`@reasoning-router/classifiers`](packages/classifiers) for every setting.
+Choose where to send the conversation summary. Jev is the default. See the
+[provider settings](packages/classifiers/README.md) for credentials,
+endpoints and limits.
 
-### Jev (default)
+| Connection | `classifier.provider` | Model selection |
+| --- | --- | --- |
+| Gateway | `vercel`, `openrouter` | A compatible decision model ID that supports `choice` |
+| TypeSafe or Vercel | `jev` | `jev-latest` by default on TypeSafe, or pin a version such as `jev-1.16.0` |
+| Provider presets | `clef`, `openai-decisions`, `microsoft-decision`, `liquid` | See each provider’s model or deployment settings |
+| Self-hosted | `laya`, `kev`, `clm`, `sglang` | Run your own server and choose a checkpoint there |
 
-[Jev](https://typesafe.ai/) is a hosted decision model from TypeSafe. Get a
-TypeSafe API key, then:
-
-```bash
-REASONING_ROUTER_CLASSIFIER=jev \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<typesafe-key> \
-reasoning-router
-```
-
-To pin a [TypeSafe version](https://docs.typesafe.ai/models), set
-`REASONING_ROUTER_CLASSIFIER_MODEL=jev-1.16.0`. The default is `jev-latest`.
-To use a Vercel AI Gateway key instead, leave the model unset and set
-`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe`.
-
-### Vercel AI Gateway and OpenRouter
-
-Use the gateway's key and a decision model ID that supports `choice`. Leave
-`REASONING_ROUTER_CLASSIFIER_BASE_URL` unset. For example, with a Vercel AI
-Gateway key in `AI_GATEWAY_API_KEY`:
+For example, set these variables before starting the proxy or Pi. In OpenCode,
+use `classifier.provider`, `classifier.apiKey` and `classifier.model` or the
+same [environment variables](docs/environment.md).
 
 ```bash
-REASONING_ROUTER_CLASSIFIER=vercel \
-REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY" \
-REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1 \
-reasoning-router
+export REASONING_ROUTER_CLASSIFIER=vercel
+export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
+export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-2
 ```
 
-For OpenRouter, use `openrouter`, your OpenRouter key, and an ID such as
-`~typesafe/jev-latest`. Change just the model ID to try another compatible
-model on the same gateway. See [settings and failure behavior](packages/classifiers/README.md#hosted-decision-models).
+<a id="gemini-decision-1"></a>
+For OpenRouter, use `openrouter`, an OpenRouter key and a model ID such as
+`~typesafe/jev-latest`. Leave `baseUrl` unset for both gateways. The gateway
+checks the ID on the first request. See
+[failure behavior](packages/classifiers/README.md#hosted-decision-models) and
+[migration from `gemini-decision`](packages/classifiers/README.md#gemini-decision-1).
 
-### Cloudflare Clef
+<a id="supported-models"></a>
 
-[Clef](https://developers.cloudflare.com/workers-ai/models/clef/) runs on
-Cloudflare Workers AI. Create a Cloudflare API token with Workers AI
-permissions, then:
+## Built-in generation models
 
-```bash
-REASONING_ROUTER_CLASSIFIER=clef \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<cloudflare-token> \
-REASONING_ROUTER_CLASSIFIER_ACCOUNT_ID=<cloudflare-account-id> \
-REASONING_ROUTER_CLASSIFIER_MODEL=clef \
-reasoning-router
-```
-
-Set `REASONING_ROUTER_CLASSIFIER_MODEL` to `clef`, `clef-omni`, or
-`clef-flash`. It is required.
-
-### Laya
-
-[Laya](https://huggingface.co/convaiinnovations/laya) is an open-source,
-Jev-compatible decision model that you run yourself. The router only calls
-it over HTTP; it never installs or loads the model. Start Laya's
-`laya-serve`, then point the router at it:
-
-```bash
-pip install "laya[serve]"
-LAYA_HOST=127.0.0.1 LAYA_PRELOAD=1 laya-serve   # http://127.0.0.1:8000
-REASONING_ROUTER_CLASSIFIER=laya reasoning-router
-```
-
-The default base URL is `http://127.0.0.1:8000`. A remote server must use
-HTTPS. Set `REASONING_ROUTER_CLASSIFIER_API_KEY` only if the server sets
-`LAYA_API_KEY`, and set `REASONING_ROUTER_CLASSIFIER_MODEL` to choose a
-checkpoint (`english`, `multilingual`, or `typed-decisions`).
-
-### Kev
-
-[Kev](https://github.com/jaredpalmer/kev) is an open-source, Jev-compatible
-family of decision models that you run yourself with its `kev.serve`. The
-router only calls it over HTTP:
-
-```bash
-uv run --extra serve python -m kev.serve --run jaredpalmer/kev-4b@v1.0   # http://127.0.0.1:8008
-REASONING_ROUTER_CLASSIFIER=kev reasoning-router
-```
-
-See [docs/proposals/kev.md](docs/proposals/kev.md) for the pinned version,
-the confirmed HTTP contract, auth, limits, and what is not yet verified.
-
-### OpenAI Decisions
-
-The `openai-decisions` classifier calls OpenAI's Decisions API (public beta,
-model `gpt-6-luna`) with your own OpenAI API key:
-
-```bash
-REASONING_ROUTER_CLASSIFIER=openai-decisions \
-REASONING_ROUTER_CLASSIFIER_API_KEY="$OPENAI_API_KEY" \
-reasoning-router
-```
-
-It is tested against mocked responses only; live compatibility and
-effort-selection quality are unverified. See
-[packages/classifiers](packages/classifiers/README.md#openai-decisions-provider-openai-decisions)
-for the privacy boundary, regional endpoints, and cost.
-
-### CLM
-
-[CLM](https://github.com/Contrastive-LM/CLM) is a decision model that you run
-yourself with its `clm-serve`. `clm-serve` needs a separate pooling backend
-(Qwen3-8B embeddings, for example vLLM) that you also run. The router only
-calls `clm-serve` over HTTP:
-
-```bash
-vllm serve Qwen/Qwen3-8B --served-model-name qwen3-8b --runner pooling --max-model-len 2048 --host 127.0.0.1 --port 8090
-clm-serve --host 127.0.0.1 --no-ui   # http://127.0.0.1:8700
-REASONING_ROUTER_CLASSIFIER=clm reasoning-router
-```
-
-The default base URL is `http://127.0.0.1:8700`. Set
-`REASONING_ROUTER_CLASSIFIER_API_KEY` only if the server sets `CLM_API_KEY`,
-and `REASONING_ROUTER_CLASSIFIER_MODEL` to choose a CLM head (the server
-defaults to `clm-latest`). See [docs/classifiers/clm.md](docs/classifiers/clm.md)
-for the pinned version, the pooling backend, and the 2,048-token truncation.
-Only API compatibility has been verified. Effort-decision quality has not.
-
-### Microsoft-Decision-1
-
-[Microsoft-Decision-1](https://learn.microsoft.com/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision)
-is Microsoft's decision model on Microsoft Foundry. Deploy it in your Foundry
-resource, then use the resource endpoint, deployment name, and API key from
-the deployment details page:
-
-```bash
-REASONING_ROUTER_CLASSIFIER=microsoft-decision \
-REASONING_ROUTER_CLASSIFIER_BASE_URL=https://<resource>.services.ai.azure.com \
-REASONING_ROUTER_CLASSIFIER_MODEL=<deployment-name> \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<foundry-api-key> \
-reasoning-router
-```
-
-All three settings are required. Only API keys are supported, not Microsoft
-Entra ID tokens. It is tested against mocked responses only; live
-compatibility and effort-selection quality are unverified. See
-[packages/classifiers](packages/classifiers/README.md#microsoft-decision-1-provider-microsoft-decision)
-for details.
-
-### Liquid d1
-
-[Liquid d1](https://docs.liquid.ai/lfm/models/d1) is Liquid AI's hosted
-decision model. Create a key at [console.liquid.ai](https://console.liquid.ai),
-then:
-
-```bash
-REASONING_ROUTER_CLASSIFIER=liquid \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<liquid-key> \
-reasoning-router
-```
-
-To use a Vercel AI Gateway key instead, also set
-`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe`.
-Set `REASONING_ROUTER_CLASSIFIER_MODEL=d1:free` for Liquid's free text-only
-model. It is tested against mocked responses only; live compatibility and
-effort-selection quality are unverified. See
-[packages/classifiers](packages/classifiers/README.md#liquid-d1-provider-liquid)
-for details.
-
-### SGLang
-
-[SGLang](https://docs.sglang.io/docs/supported-models/decision_models) serves
-a System One endpoint for chat models (v0.5.21 and later) and for decision
-checkpoints such as PPLX-Decider (nightly builds). You run the server
-yourself; the router only calls it over HTTP:
-
-```bash
-python -m sglang.launch_server --model-path Qwen/Qwen3.8-27B --host 127.0.0.1 --port 30000
-REASONING_ROUTER_CLASSIFIER=sglang reasoning-router
-```
-
-The default base URL is `http://127.0.0.1:30000`. Set
-`REASONING_ROUTER_CLASSIFIER_API_KEY` only if the server runs with
-`--api-key`. See [docs/classifiers/sglang.md](docs/classifiers/sglang.md) for
-the pinned version, model and template restrictions, and the difference
-between a chat model's next-token scores and a calibrated decision
-checkpoint. Only API compatibility has been verified. Effort-decision quality
-has not.
-
-### Gemini Decision 1
-
-The `gemini-decision` preset is deprecated. Use `vercel` with model
-`google/gemini-decision-1`. See the [migration examples](packages/classifiers/README.md#gemini-decision-1).
-
-## Supported models
-
-The router rejects any other model locally. Whether your upstream account can
-use a model is a separate question. Additional profiles can be configured in the
-OpenCode plugin (`modelProfiles`) or the proxy (`REASONING_ROUTER_MODEL_PROFILES`);
-see the plugin and proxy READMEs.
+The router checks generation model IDs locally. To use a compatible model
+outside this table, add a profile in [OpenCode](packages/opencode/README.md)
+(`modelProfiles`) or the [proxy](packages/proxy/README.md)
+(`REASONING_ROUTER_MODEL_PROFILES`). Your upstream account must have access
+to the model.
 
 | Model | ID | API | Efforts | Base effort | Pi |
 | --- | --- | --- | --- | --- | --- |

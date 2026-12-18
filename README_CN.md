@@ -10,6 +10,8 @@
 这样一个强大的模型就能同时胜任快速编辑和高难度调试，而无需你手动切换强度档位。它可用于
 OpenCode、Pi、Codex CLI，以及任何能与本地代理通信的客户端，分类器由你自行选择。
 
+**生成模型**负责回答，**决策模型**负责选择推理强度。使用 [Vercel AI Gateway 或 OpenRouter](#classifiers) 时，只需更换模型 ID 即可试用新的兼容决策模型，无需升级路由器。
+
 ![推理强度路由示意：分类器为重命名降低推理强度，为调试竞态条件保持高推理强度。](assets/readme.gif)
 
 在我们于 GPT-6 Astra 上进行的 SWE-bench Verified 测试中，固定 `high` 推理强度能解决的任务，
@@ -72,6 +74,11 @@ wire_api = "responses"
 
 ## 工作原理
 
+```text
+步骤 → 路由器 → 长度受限的摘要 → 分类器 → 推理强度
+       路由器 → 不变的提示词前缀 + 推理强度更新 → 生成模型
+```
+
 对于每个主请求，路由器会：
 
 1. 将近期对话的有限摘要发送给分类器，由分类器选出推理强度（例如重命名用 `low`，
@@ -106,7 +113,7 @@ wire_api = "responses"
 
 - **已测试环境：** Node.js 24.x、OpenCode V2 2.0.18、Pi 1.0.4，以及 Codex CLI 0.159.0
   和 0.161.0（通过代理）。其他版本可能可用，但未经测试。
-- **模型：** 仅限[支持的模型](#supported-models)中列出的模型。其他模型会在本地被拒绝。Pi 仅路由 Claude 模型。
+- **模型：** OpenCode 和代理支持自定义配置档。Pi 仅路由[其支持的内置 Claude 模型](#supported-models)。
 - **分类器：** 路由器向已配置的分类器发出询问并采用其答案；对于任何分类器在你的工作负载上选择强度的效果，
   它不做任何保证。
 - **代理：** 仅限可信的本地使用；请参阅其
@@ -128,8 +135,7 @@ wire_api = "responses"
 
 - [`@reasoning-router/core`](packages/core/README_CN.md)：共享的、与 harness 和分类器无关的路由器。
 - [`@reasoning-router/opencode`](packages/opencode/README_CN.md)：OpenCode V2 插件。
-- [`@reasoning-router/classifiers`](packages/classifiers/README_CN.md)：各分类器
-  （Jev、Cloudflare Clef、Laya、Kev、OpenAI Decisions、CLM、Microsoft-Decision-1、Liquid d1、SGLang、Vercel AI Gateway 和 OpenRouter），通过 `classifier.provider` 选择。
+- [`@reasoning-router/classifiers`](packages/classifiers/README_CN.md): 通过 `classifier.provider` 选择的决策模型服务。
 - [`@reasoning-router/pi`](packages/pi/README_CN.md)：Pi 扩展（目前仅支持 Claude 模型）。
 - [`@reasoning-router/proxy`](packages/proxy/README_CN.md)：独立的
   Responses/Messages 代理（命令为 `reasoning-router`）。
@@ -140,179 +146,32 @@ wire_api = "responses"
 <a id="classifiers"></a>
 ## 分类器
 
-通过 `REASONING_ROUTER_CLASSIFIER`（代理和 Pi）或插件的 `classifier.provider` 选项（OpenCode）
-选择分类器。下面的示例使用代理；OpenCode 插件接受相同的设置，对应为 `classifier.apiKey`、
-`classifier.baseUrl`、`classifier.accountId` 和 `classifier.model`，并会回退到这些环境变量。
-全部设置请参阅 [docs/environment.md](docs/environment.md) 和
-[`@reasoning-router/classifiers`](packages/classifiers/README_CN.md)。
+选择将对话摘要发送到哪里。默认使用 Jev。凭据、端点和限制请参阅[提供商设置](packages/classifiers/README_CN.md)。
 
-### Jev（默认）
+| 连接方式 | `classifier.provider` | 模型选择 |
+| --- | --- | --- |
+| 网关 | `vercel`, `openrouter` | 支持 `choice` 的兼容决策模型 ID |
+| TypeSafe 或 Vercel | `jev` | TypeSafe 默认使用 `jev-latest`，也可指定 `jev-1.16.0` 等版本 |
+| 提供商预设 | `clef`, `openai-decisions`, `microsoft-decision`, `liquid` | 参阅各提供商的模型或部署设置 |
+| 自托管 | `laya`, `kev`, `clm`, `sglang` | 自行运行服务器并在服务器上选择检查点 |
 
-[Jev](https://typesafe.ai/) 是 TypeSafe 提供的托管决策模型。获取 TypeSafe API 密钥，然后：
-
-```bash
-REASONING_ROUTER_CLASSIFIER=jev \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<typesafe-key> \
-reasoning-router
-```
-
-如需固定 [TypeSafe 版本](https://docs.typesafe.ai/models)，请设置
-`REASONING_ROUTER_CLASSIFIER_MODEL=jev-1.16.0`。默认值为 `jev-latest`。
-如果要改用 Vercel AI Gateway 密钥，请不要设置模型，并设置
-`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe`。
-
-### Vercel AI Gateway 和 OpenRouter
-
-使用网关的密钥，以及支持 `choice` 的决策模型 ID。不要设置
-`REASONING_ROUTER_CLASSIFIER_BASE_URL`。例如，使用保存在 `AI_GATEWAY_API_KEY` 中的
-Vercel AI Gateway 密钥：
+例如，在启动代理或 Pi 前设置以下变量。OpenCode 可使用 `classifier.provider`、`classifier.apiKey` 和 `classifier.model`，也可使用相同的[环境变量](docs/environment.md)。
 
 ```bash
-REASONING_ROUTER_CLASSIFIER=vercel \
-REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY" \
-REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1 \
-reasoning-router
+export REASONING_ROUTER_CLASSIFIER=vercel
+export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
+export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-2
 ```
-
-对于 OpenRouter，请使用 `openrouter`、你的 OpenRouter 密钥，以及类似
-`~typesafe/jev-latest` 的 ID。只需更改模型 ID，即可在同一网关上尝试其他兼容的模型。
-参见[设置和失败行为](packages/classifiers/README_CN.md#hosted-decision-models)。
-
-### Cloudflare Clef
-
-[Clef](https://developers.cloudflare.com/workers-ai/models/clef/) 运行在 Cloudflare Workers AI 上。
-创建一个具有 Workers AI 权限的 Cloudflare API token，然后：
-
-```bash
-REASONING_ROUTER_CLASSIFIER=clef \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<cloudflare-token> \
-REASONING_ROUTER_CLASSIFIER_ACCOUNT_ID=<cloudflare-account-id> \
-REASONING_ROUTER_CLASSIFIER_MODEL=clef \
-reasoning-router
-```
-
-将 `REASONING_ROUTER_CLASSIFIER_MODEL` 设置为 `clef`、`clef-omni` 或 `clef-flash`。此项为必填。
-
-### Laya
-
-[Laya](https://huggingface.co/convaiinnovations/laya) 是一个开源的、与 Jev 兼容的决策模型，由你自行运行。
-路由器只通过 HTTP 调用它，绝不会安装或加载该模型。先启动 Laya 的 `laya-serve`，然后让路由器指向它：
-
-```bash
-pip install "laya[serve]"
-LAYA_HOST=127.0.0.1 LAYA_PRELOAD=1 laya-serve   # http://127.0.0.1:8000
-REASONING_ROUTER_CLASSIFIER=laya reasoning-router
-```
-
-默认的基础 URL 是 `http://127.0.0.1:8000`。远程服务器必须使用 HTTPS。仅当服务器设置了
-`LAYA_API_KEY` 时才需要设置 `REASONING_ROUTER_CLASSIFIER_API_KEY`，并通过
-`REASONING_ROUTER_CLASSIFIER_MODEL` 选择检查点（`english`、`multilingual` 或 `typed-decisions`）。
-
-### Kev
-
-[Kev](https://github.com/jaredpalmer/kev) 是一个开源的、与 Jev 兼容的决策模型系列，
-由你通过其 `kev.serve` 自行运行。路由器只通过 HTTP 调用它：
-
-```bash
-uv run --extra serve python -m kev.serve --run jaredpalmer/kev-4b@v1.0   # http://127.0.0.1:8008
-REASONING_ROUTER_CLASSIFIER=kev reasoning-router
-```
-
-固定的版本、已确认的 HTTP 契约、认证、限制以及尚未验证的内容，请参阅
-[docs/proposals/kev.md](docs/proposals/kev.md)。
-
-### OpenAI Decisions
-
-`openai-decisions` 分类器使用你自己的 OpenAI API 密钥调用 OpenAI 的 Decisions API
-（公开测试版，模型为 `gpt-6-luna`）：
-
-```bash
-REASONING_ROUTER_CLASSIFIER=openai-decisions \
-REASONING_ROUTER_CLASSIFIER_API_KEY="$OPENAI_API_KEY" \
-reasoning-router
-```
-
-它只针对模拟响应进行过测试；实际兼容性和强度选择质量均未经验证。隐私边界、区域端点和费用请参阅
-[packages/classifiers](packages/classifiers/README_CN.md#openai-decisions-provider-openai-decisions)。
-
-### CLM
-
-[CLM](https://github.com/Contrastive-LM/CLM) 是由你通过其 `clm-serve` 自行运行的决策模型。
-`clm-serve` 另需一个你同样自行运行的池化后端（Qwen3-8B 嵌入，例如 vLLM）。路由器只通过 HTTP 调用
-`clm-serve`：
-
-```bash
-vllm serve Qwen/Qwen3-8B --served-model-name qwen3-8b --runner pooling --max-model-len 2048 --host 127.0.0.1 --port 8090
-clm-serve --host 127.0.0.1 --no-ui   # http://127.0.0.1:8700
-REASONING_ROUTER_CLASSIFIER=clm reasoning-router
-```
-
-默认的基础 URL 是 `http://127.0.0.1:8700`。仅当服务器设置了 `CLM_API_KEY` 时才需要设置
-`REASONING_ROUTER_CLASSIFIER_API_KEY`，并通过 `REASONING_ROUTER_CLASSIFIER_MODEL` 选择 CLM head
-（服务器默认使用 `clm-latest`）。固定的版本、池化后端以及 2,048 token 的截断，请参阅
-[docs/classifiers/clm.md](docs/classifiers/clm.md)。目前只验证了 API 兼容性，尚未验证推理强度决策的质量。
-
-### Microsoft-Decision-1
-
-[Microsoft-Decision-1](https://learn.microsoft.com/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision)
-是 Microsoft 在 Microsoft Foundry 上提供的决策模型。在你的 Foundry 资源中部署它，然后使用部署详情页面上的
-资源端点、部署名称和 API 密钥：
-
-```bash
-REASONING_ROUTER_CLASSIFIER=microsoft-decision \
-REASONING_ROUTER_CLASSIFIER_BASE_URL=https://<resource>.services.ai.azure.com \
-REASONING_ROUTER_CLASSIFIER_MODEL=<deployment-name> \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<foundry-api-key> \
-reasoning-router
-```
-
-这三项设置均为必填。仅支持 API 密钥，不支持 Microsoft Entra ID token。它只针对模拟响应进行过测试；
-实际兼容性和强度选择质量均未经验证。详情请参阅
-[packages/classifiers](packages/classifiers/README_CN.md#microsoft-decision-1-provider-microsoft-decision)。
-
-### Liquid d1
-
-[Liquid d1](https://docs.liquid.ai/lfm/models/d1) 是 Liquid AI 提供的托管决策模型。在
-[console.liquid.ai](https://console.liquid.ai) 创建密钥，然后：
-
-```bash
-REASONING_ROUTER_CLASSIFIER=liquid \
-REASONING_ROUTER_CLASSIFIER_API_KEY=<liquid-key> \
-reasoning-router
-```
-
-如果要改用 Vercel AI Gateway 密钥，还需设置
-`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe`。
-将 `REASONING_ROUTER_CLASSIFIER_MODEL` 设置为 `d1:free` 可使用 Liquid 免费的纯文本模型。
-它只针对模拟响应进行过测试；实际兼容性和强度选择质量均未经验证。详情请参阅
-[packages/classifiers](packages/classifiers/README_CN.md#liquid-d1-provider-liquid)。
-
-### SGLang
-
-[SGLang](https://docs.sglang.io/docs/supported-models/decision_models) 为聊天模型（v0.5.21 及更高版本）和决策检查点
-（例如 PPLX-Decider，需使用 nightly 构建）提供 System One 端点。服务器由你自行运行；
-路由器只通过 HTTP 调用它：
-
-```bash
-python -m sglang.launch_server --model-path Qwen/Qwen3.8-27B --host 127.0.0.1 --port 30000
-REASONING_ROUTER_CLASSIFIER=sglang reasoning-router
-```
-
-默认的基础 URL 是 `http://127.0.0.1:30000`。仅当服务器使用 `--api-key` 运行时才需要设置
-`REASONING_ROUTER_CLASSIFIER_API_KEY`。固定的版本、模型和模板限制，以及聊天模型的 next-token 分数与
-经过校准的决策检查点之间的区别，请参阅 [docs/classifiers/sglang.md](docs/classifiers/sglang.md)。
-目前只验证了 API 兼容性，尚未验证推理强度决策的质量。
 
 <a id="gemini-decision-1"></a>
-### Gemini Decision 1
-
-`gemini-decision` 预设已弃用。请使用 `vercel`，并将模型设为
-`google/gemini-decision-1`。参见[迁移示例](packages/classifiers/README_CN.md#gemini-decision-1)。
+使用 OpenRouter 时，请设置 `openrouter`、OpenRouter 密钥和 `~typesafe/jev-latest` 等模型 ID。两个网关都应留空 `baseUrl`，模型 ID 由网关在首次请求时检查。参阅[失败时的行为](packages/classifiers/README_CN.md#hosted-decision-models)和[从 `gemini-decision` 迁移](packages/classifiers/README_CN.md#gemini-decision-1)。
 
 <a id="supported-models"></a>
-## 支持的模型
+<a id="built-in-generation-models"></a>
 
-路由器会在本地拒绝任何其他模型。你的上游账户能否使用某个模型则是另一回事。可以在 OpenCode 插件（`modelProfiles`）或代理（`REASONING_ROUTER_MODEL_PROFILES`）中配置额外的配置档；请参阅插件和代理的 README。
+## 内置生成模型
+
+路由器在本地检查生成模型 ID。要使用表以外的兼容模型，请在 [OpenCode](packages/opencode/README_CN.md)（`modelProfiles`）或[代理](packages/proxy/README_CN.md)（`REASONING_ROUTER_MODEL_PROFILES`）中添加配置档。上游账户须有权访问该模型。
 
 | 模型 | ID | API | 强度 | 基础强度 | Pi |
 | --- | --- | --- | --- | --- | --- |
