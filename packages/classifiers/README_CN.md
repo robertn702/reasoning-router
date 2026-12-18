@@ -209,11 +209,16 @@ SGLang 会以 400 拒绝某些服务器和聊天模板，此时会回退而不�
 <a id="gemini-decision-1"></a>
 ## Gemini Decision 1
 
-Gemini Decision 1 通过 Vercel AI Gateway 使用。设置 `provider: "gemini-decision"` 和 Gateway `apiKey`；`baseUrl` 默认为 `https://ai-gateway.vercel.sh/typesafe`，`model` 默认为 `google/gemini-decision-1`。不接受其他端点和模型。`timeoutMs` 使用现有的共享分类期限（默认 4000 毫秒）。仅发送有长度限制的文本状态。模拟测试覆盖 API 兼容性；推理强度选择的质量尚未验证，默认设置保持不变。参见[协议和配置](../../docs/classifiers/gemini-decision.md)。
+`gemini-decision` 预设已弃用，在本版本中仍可使用。
+迁移时，保留你的 Vercel AI Gateway 密钥，将 provider 改为 `vercel`，
+并将 `model` 设为 `google/gemini-decision-1`。移除 `classifier.baseUrl`，
+如果设置了 `REASONING_ROUTER_CLASSIFIER_BASE_URL`，请取消设置。[HTTP 请求](../../docs/classifiers/gemini-decision.md)保持不变。
+决策日志中的分类器将显示为 `vercel`。
 
 ```ts
 classifier: {
-  provider: "gemini-decision",
+  provider: "vercel",
+  model: "google/gemini-decision-1",
   apiKey: process.env.REASONING_ROUTER_CLASSIFIER_API_KEY,
   timeoutMs: 4000,
 }
@@ -222,7 +227,8 @@ classifier: {
 代理和 Pi（先配置通常所需的上游或客户端凭据）：
 
 ```bash
-export REASONING_ROUTER_CLASSIFIER=gemini-decision
+export REASONING_ROUTER_CLASSIFIER=vercel
+export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1
 export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
 export REASONING_ROUTER_CLASSIFICATION_TIMEOUT_MS=4000
 reasoning-router
@@ -231,7 +237,9 @@ reasoning-router
 
 在 OpenCode JSON 配置的 `classifier` 选项中，使用 `"apiKey": "{env:REASONING_ROUTER_CLASSIFIER_API_KEY}"`。
 
-`geminiDecisionClassifierProvider`, `createGeminiDecisionTransport`, `resolveGeminiDecisionConnection`, `GeminiDecisionConnection`.
+`geminiDecisionClassifierProvider`、`createGeminiDecisionTransport`、
+`resolveGeminiDecisionConnection` 和 `GeminiDecisionConnection` 这些导出已弃用。
+请使用下方对应的 Vercel 导出。
 
 ## 导出
 
