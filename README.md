@@ -195,7 +195,7 @@ same [environment variables](docs/environment.md).
 ```bash
 export REASONING_ROUTER_CLASSIFIER=vercel
 export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
-export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-2
+export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1
 ```
 
 <a id="gemini-decision-1"></a>
