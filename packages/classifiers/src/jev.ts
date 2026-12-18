@@ -16,20 +16,22 @@ export interface JevConnection {
   model: string;
 }
 
-/** The Jev model each supported endpoint serves. */
+const TYPESAFE = "https://api.typesafe.ai";
+/** The default Jev model for each supported endpoint. */
 const JEV_MODELS = new Map([
-  ["https://api.typesafe.ai", "jev-latest"],
+  [TYPESAFE, "jev-latest"],
   ["https://ai-gateway.vercel.sh/typesafe", "typesafe-ai/jev"],
 ]);
 const API_KEY_REQUIRED = "classifier.apiKey is required for Jev classification";
 const INVALID_URL = "classifier.baseUrl must be a valid HTTPS URL";
+const INVALID_MODEL = "classifier.model must match the configured Jev endpoint";
 
 const jevConnectionSchema = z
   .object({
     apiKey: z.string(API_KEY_REQUIRED).trim().min(1, API_KEY_REQUIRED),
     baseUrl: z
       .string(INVALID_URL)
-      .default("https://api.typesafe.ai")
+      .default(TYPESAFE)
       .transform((raw, ctx) => {
         let url: URL;
         try {
@@ -61,8 +63,16 @@ const jevConnectionSchema = z
         }
         return { baseURL, model };
       }),
+    model: z.string(INVALID_MODEL).optional(),
   })
-  .transform(({ apiKey, baseUrl }): JevConnection => ({ apiKey, ...baseUrl }));
+  .transform(({ apiKey, baseUrl, model }, ctx): JevConnection => {
+    if (model === undefined || model === baseUrl.model)
+      return { apiKey, ...baseUrl };
+    if (baseUrl.baseURL === TYPESAFE && /^jev-\d+\.\d+\.\d+$/.test(model))
+      return { apiKey, baseURL: TYPESAFE, model };
+    ctx.addIssue(INVALID_MODEL);
+    return z.NEVER;
+  });
 
 /** Validates a Jev key and endpoint, and selects the Jev model that endpoint serves. */
 export function resolveJevConnection(
@@ -105,17 +115,12 @@ export function createJevClassifier(options: JevClassifierOptions): {
 }
 
 /**
- * Selected by `classifier: { provider: "jev", apiKey, baseUrl, timeoutMs }`.
- * An optional `model` must match the model the endpoint serves.
+ * Selected by `classifier: { provider: "jev", apiKey, baseUrl, model, timeoutMs }`.
+ * Direct TypeSafe also accepts an explicit Jev version.
  */
 export const jevClassifierProvider: ClassifierProvider = {
   name: "jev",
   create(config: ClassifierConfig): Classifier {
-    const connection = resolveJevConnection(config);
-    if (config.model !== undefined && config.model !== connection.model)
-      throw new Error(
-        "classifier.model must match the configured Jev endpoint",
-      );
-    return createJevTransport(connection);
+    return createJevTransport(resolveJevConnection(config));
   },
 };

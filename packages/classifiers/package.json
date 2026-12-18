@@ -1,7 +1,7 @@
 {
   "name": "@reasoning-router/classifiers",
   "version": "0.9.0",
-  "description": "Reasoning-effort classifiers (Jev, Clef, Laya, Kev, OpenAI Decisions, CLM, Microsoft-Decision-1, Liquid d1, SGLang) for reasoning-router",
+  "description": "Reasoning-effort classifiers (Jev, Clef, Laya, Kev, OpenAI Decisions, CLM, Microsoft-Decision-1, Liquid d1, SGLang, Gemini Decision 1, Vercel AI Gateway, OpenRouter) for reasoning-router",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -17,6 +17,8 @@
     "classifier",
     "jev",
     "typesafe",
+    "vercel",
+    "openrouter",
     "clef",
     "cloudflare",
     "laya",

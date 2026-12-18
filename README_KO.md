@@ -108,7 +108,7 @@ wire_api = "responses"
 
 - [`@reasoning-router/core`](packages/core/README_KO.md): 하네스와 분류기에 독립적인 공유 라우터.
 - [`@reasoning-router/opencode`](packages/opencode/README_KO.md): OpenCode V2 플러그인.
-- [`@reasoning-router/classifiers`](packages/classifiers/README_KO.md): 분류기(Jev, Cloudflare Clef, Laya, Kev, OpenAI Decisions, CLM, Microsoft-Decision-1, Liquid d1, SGLang). `classifier.provider`로 선택합니다.
+- [`@reasoning-router/classifiers`](packages/classifiers/README_KO.md): 분류기(Jev, Cloudflare Clef, Laya, Kev, OpenAI Decisions, CLM, Microsoft-Decision-1, Liquid d1, SGLang, Gemini Decision 1, Vercel AI Gateway, OpenRouter). `classifier.provider`로 선택합니다.
 - [`@reasoning-router/pi`](packages/pi/README_KO.md): Pi 확장 프로그램(현재는 Claude 모델만 지원).
 - [`@reasoning-router/proxy`](packages/proxy/README_KO.md): 독립 실행형 Responses/Messages 프록시(명령어 `reasoning-router`).
 
@@ -130,8 +130,27 @@ REASONING_ROUTER_CLASSIFIER_API_KEY=<typesafe-key> \
 reasoning-router
 ```
 
-Vercel AI Gateway 키를 대신 사용하려면
-`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe`도 함께 설정하세요.
+[TypeSafe 버전](https://docs.typesafe.ai/models)을 고정하려면
+`REASONING_ROUTER_CLASSIFIER_MODEL=jev-1.16.0`을 설정하세요. 기본값은 `jev-latest`입니다.
+Vercel AI Gateway 키를 대신 사용하려면 모델을 설정하지 않은 채로 두고
+`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe`를 설정하세요.
+
+### Vercel AI Gateway와 OpenRouter
+
+게이트웨이의 키와 `choice`를 지원하는 결정 모델 ID를 사용하세요.
+`REASONING_ROUTER_CLASSIFIER_BASE_URL`은 설정하지 마세요. 예를 들어 `AI_GATEWAY_API_KEY`에
+Vercel AI Gateway 키가 있다면 다음과 같이 합니다.
+
+```bash
+REASONING_ROUTER_CLASSIFIER=vercel \
+REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY" \
+REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1 \
+reasoning-router
+```
+
+OpenRouter에서는 `openrouter`, OpenRouter 키, 그리고 `~typesafe/jev-latest` 같은 ID를 사용하세요.
+모델 ID만 바꾸면 같은 게이트웨이에서 호환되는 다른 모델을 시험해 볼 수 있습니다.
+[설정 및 실패 시 동작](packages/classifiers/README_KO.md#hosted-decision-models)을 참조하세요.
 
 ### Cloudflare Clef
 

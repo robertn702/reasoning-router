@@ -16,11 +16,36 @@ Select one with `provider` in a `classifier` config block.
 | --- | --- | --- |
 | `apiKey` | none | TypeSafe key, or a Vercel AI Gateway key. Required. |
 | `baseUrl` | `https://api.typesafe.ai` | Set to `https://ai-gateway.vercel.sh/typesafe` for a Vercel key. No other values are accepted. |
-| `model` | the endpoint's model | Optional. Must be `jev-latest` for TypeSafe or `typesafe-ai/jev` for Vercel. |
+| `model` | the endpoint's model | TypeSafe defaults to `jev-latest` and accepts [version pins](https://docs.typesafe.ai/models) such as `jev-1.16.0` (`jev-X.Y.Z`). Vercel accepts only `typesafe-ai/jev` here. |
 | `timeoutMs` | `4000` | Total classification budget, including retries. |
 
 The key is not inspected and the endpoint is not detected automatically, so
 `baseUrl` must match the credential.
+
+## Hosted decision models
+
+Use `provider: "vercel"` for [Vercel AI Gateway](https://vercel.com/docs/ai-gateway/sdks-and-apis/typesafe)
+or `provider: "openrouter"` for [OpenRouter Decisions](https://openrouter.ai/docs/guides/features/decisions).
+Both send the bounded conversation summary and one `choice` question to a fixed URL:
+
+- `vercel`: `POST https://ai-gateway.vercel.sh/typesafe/v1/systemone`
+- `openrouter`: `POST https://openrouter.ai/api/v1/decisions`
+
+| Field | Default | Purpose |
+| --- | --- | --- |
+| `apiKey` | none | Required. Use the selected gateway's API key. |
+| `model` | none | Required. A nonblank decision model ID that supports `choice`, e.g. `google/gemini-decision-1` on Vercel or `~typesafe/jev-latest` on OpenRouter. |
+| `timeoutMs` | `4000` | Total classification budget, including retries. |
+
+Omit `baseUrl`. Both providers reject overrides and refuse redirects. The router
+passes the ID to the gateway without a local catalog or startup lookup. Decision
+logs record the provider and requested ID, even if the gateway resolves an alias.
+
+If the gateway rejects an unknown ID with HTTP 400 or 404, the router applies
+the configured fallback immediately. A missing or unsupported choice also
+triggers fallback. Transient errors can retry within the deadline. A timeout
+triggers fallback, and client cancellation aborts the request without fallback.
+The tests use mocked responses. Effort-selection quality hasn't been evaluated.
 
 ## Clef (`provider: "clef"`)
 
@@ -256,6 +281,10 @@ For OpenCode JSON configuration, use `"apiKey": "{env:REASONING_ROUTER_CLASSIFIE
   `resolveLiquidConnection`, and the `LiquidConnection` type.
 - `sglangClassifierProvider`, `createSglangTransport`,
   `resolveSglangConnection`, and the `SglangConnection` type.
+- `vercelClassifierProvider`, `createVercelTransport`,
+  `resolveVercelConnection`, and the `VercelConnection` type.
+- `openRouterClassifierProvider`, `createOpenRouterTransport`,
+  `resolveOpenRouterConnection`, and the `OpenRouterConnection` type.
 - `createJevClassifier`, `createJevTransport`, `createClefTransport`,
   `createLayaTransport`, `createKevTransport`, `resolveJevConnection`,
   `resolveClefConnection`, `resolveLayaConnection`, `resolveKevConnection`:

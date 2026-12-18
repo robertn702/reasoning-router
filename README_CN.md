@@ -129,7 +129,7 @@ wire_api = "responses"
 - [`@reasoning-router/core`](packages/core/README_CN.md)：共享的、与 harness 和分类器无关的路由器。
 - [`@reasoning-router/opencode`](packages/opencode/README_CN.md)：OpenCode V2 插件。
 - [`@reasoning-router/classifiers`](packages/classifiers/README_CN.md)：各分类器
-  （Jev、Cloudflare Clef、Laya、Kev、OpenAI Decisions、CLM、Microsoft-Decision-1、Liquid d1 和 SGLang），通过 `classifier.provider` 选择。
+  （Jev、Cloudflare Clef、Laya、Kev、OpenAI Decisions、CLM、Microsoft-Decision-1、Liquid d1、SGLang、Gemini Decision 1、Vercel AI Gateway 和 OpenRouter），通过 `classifier.provider` 选择。
 - [`@reasoning-router/pi`](packages/pi/README_CN.md)：Pi 扩展（目前仅支持 Claude 模型）。
 - [`@reasoning-router/proxy`](packages/proxy/README_CN.md)：独立的
   Responses/Messages 代理（命令为 `reasoning-router`）。
@@ -156,8 +156,27 @@ REASONING_ROUTER_CLASSIFIER_API_KEY=<typesafe-key> \
 reasoning-router
 ```
 
-如果要改用 Vercel AI Gateway 密钥，还需设置
+如需固定 [TypeSafe 版本](https://docs.typesafe.ai/models)，请设置
+`REASONING_ROUTER_CLASSIFIER_MODEL=jev-1.16.0`。默认值为 `jev-latest`。
+如果要改用 Vercel AI Gateway 密钥，请不要设置模型，并设置
 `REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe`。
+
+### Vercel AI Gateway 和 OpenRouter
+
+使用网关的密钥，以及支持 `choice` 的决策模型 ID。不要设置
+`REASONING_ROUTER_CLASSIFIER_BASE_URL`。例如，使用保存在 `AI_GATEWAY_API_KEY` 中的
+Vercel AI Gateway 密钥：
+
+```bash
+REASONING_ROUTER_CLASSIFIER=vercel \
+REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY" \
+REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1 \
+reasoning-router
+```
+
+对于 OpenRouter，请使用 `openrouter`、你的 OpenRouter 密钥，以及类似
+`~typesafe/jev-latest` 的 ID。只需更改模型 ID，即可在同一网关上尝试其他兼容的模型。
+参见[设置和失败行为](packages/classifiers/README_CN.md#hosted-decision-models)。
 
 ### Cloudflare Clef
 

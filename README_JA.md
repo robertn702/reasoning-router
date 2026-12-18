@@ -108,7 +108,7 @@ wire_api = "responses"
 
 - [`@reasoning-router/core`](packages/core/README_JA.md): ハーネスにも分類器にも依存しない、共有のルーター。
 - [`@reasoning-router/opencode`](packages/opencode/README_JA.md): OpenCode V2 プラグイン。
-- [`@reasoning-router/classifiers`](packages/classifiers/README_JA.md): 分類器（Jev、Cloudflare Clef、Laya、Kev、OpenAI Decisions、CLM、Microsoft-Decision-1、Liquid d1、SGLang）。`classifier.provider` で選択します。
+- [`@reasoning-router/classifiers`](packages/classifiers/README_JA.md): 分類器（Jev、Cloudflare Clef、Laya、Kev、OpenAI Decisions、CLM、Microsoft-Decision-1、Liquid d1、SGLang、Gemini Decision 1、Vercel AI Gateway、OpenRouter）。`classifier.provider` で選択します。
 - [`@reasoning-router/pi`](packages/pi/README_JA.md): Pi 拡張機能（現時点では Claude モデルのみ）。
 - [`@reasoning-router/proxy`](packages/proxy/README_JA.md): スタンドアロンの Responses/Messages プロキシ（コマンド `reasoning-router`）。
 
@@ -130,8 +130,27 @@ REASONING_ROUTER_CLASSIFIER_API_KEY=<typesafe-key> \
 reasoning-router
 ```
 
-代わりに Vercel AI Gateway のキーを使う場合は、
-`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe` も設定してください。
+[TypeSafe のバージョン](https://docs.typesafe.ai/models)を固定するには、
+`REASONING_ROUTER_CLASSIFIER_MODEL=jev-1.16.0` を設定します。デフォルトは `jev-latest` です。
+代わりに Vercel AI Gateway のキーを使う場合は、モデルを未設定のままにして、
+`REASONING_ROUTER_CLASSIFIER_BASE_URL=https://ai-gateway.vercel.sh/typesafe` を設定してください。
+
+### Vercel AI Gateway と OpenRouter
+
+ゲートウェイのキーと、`choice` をサポートする判断モデル ID を使用します。
+`REASONING_ROUTER_CLASSIFIER_BASE_URL` は未設定のままにしてください。たとえば、
+`AI_GATEWAY_API_KEY` に入れた Vercel AI Gateway のキーを使う場合は次のとおりです。
+
+```bash
+REASONING_ROUTER_CLASSIFIER=vercel \
+REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY" \
+REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1 \
+reasoning-router
+```
+
+OpenRouter の場合は、`openrouter`、OpenRouter のキー、`~typesafe/jev-latest` のような ID を使用します。
+モデル ID だけを変更すれば、同じゲートウェイ上で別の互換モデルを試せます。
+[設定と失敗時の挙動](packages/classifiers/README_JA.md#hosted-decision-models)を参照してください。
 
 ### Cloudflare Clef
 

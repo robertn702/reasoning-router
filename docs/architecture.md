@@ -168,8 +168,8 @@ that Jev-specific names become provider-neutral.
   `choice` named `effort` whose options are the target model's supported
   efforts. The answer is `answers.effort.choice`, rejected if the model does
   not support it. Laya, Kev, Clef, CLM, Microsoft-Decision-1, Liquid d1,
-  and SGLang accept the same request and response shape as Jev's
-  `system_one`, so they fit this contract; OpenAI Decisions maps the same
+  SGLang, Gemini Decision 1, Vercel AI Gateway, and OpenRouter accept the same
+  request and response shape as Jev's `system_one`. OpenAI Decisions maps the same
   state and question onto its own format.
 - **Policy:** as in `opencode-jev-router`'s
   [classification policy](https://github.com/robertn702/opencode-jev-router/blob/main/docs/classification-policy.md):
@@ -177,7 +177,9 @@ that Jev-specific names become provider-neutral.
   and 5xx, then fallback (`fixed` high by default, or `previous`, or
   `error`). Client cancellation aborts and never falls back.
 - **Configuration:** one `classifier` block selects the provider, for example
-  `classifier: { provider: "jev", apiKey, baseUrl, timeoutMs }`,
+  `classifier: { provider: "jev", apiKey, baseUrl, model, timeoutMs }`,
+  `classifier: { provider: "vercel", apiKey, model, timeoutMs }`,
+  `classifier: { provider: "openrouter", apiKey, model, timeoutMs }`,
   `classifier: { provider: "clef", accountId, apiKey, model, timeoutMs }`,
   `classifier: { provider: "laya", baseUrl, apiKey, model, timeoutMs }`,
   `classifier: { provider: "kev", baseUrl, apiKey, model, timeoutMs }`,
@@ -255,6 +257,12 @@ These are reversible:
   SGLang) share `createServerPreset`** in
   `packages/classifiers/src/server.ts`, which takes a name and a default
   base URL.
+- **Hosted gateways share `createHostedPreset`** in
+  `packages/classifiers/src/hosted.ts`. Each provider fixes the destination for
+  its bearer key and passes model IDs through to the gateway. A new compatible
+  model needs no catalog update or startup request. The named Gemini, Liquid,
+  and Jev presets retain their endpoint restrictions. Only direct TypeSafe
+  accepts version pins in `jev`.
 - **Per-provider settings are documented only in
   `packages/classifiers/README.md`.** Other docs describe the shared
   `REASONING_ROUTER_CLASSIFIER*` variables generically and link there, so a new

@@ -1,6 +1,10 @@
 import { findModel } from "@reasoning-router/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createJevClassifier as createClassifier } from "../src/jev.js";
+import {
+  createJevClassifier as createClassifier,
+  jevClassifierProvider,
+  resolveJevConnection,
+} from "../src/jev.js";
 
 function createJevClassifier(
   options: Omit<Parameters<typeof createClassifier>[0], "baseURL" | "model"> &
@@ -67,6 +71,48 @@ const cacheBody = (promptCacheKey: unknown) => ({
 });
 
 describe("Jev classifier", () => {
+  it("pins a Jev version on direct TypeSafe and reports the requested ID", async () => {
+    const config = {
+      provider: "jev",
+      apiKey: "direct-key",
+      model: "jev-1.16.0",
+    };
+    expect(jevClassifierProvider.create(config).model).toBe(config.model);
+    let sent: FetchArgs | undefined;
+    const { select } = createJevClassifier({
+      ...resolveJevConnection(config),
+      timeoutMs: 1000,
+      fetch: async (input, init) => {
+        sent = [input, init];
+        return okResponse("medium");
+      },
+    });
+    const decision = await select({
+      body: cacheBody("pinned"),
+      signal: new AbortController().signal,
+    });
+    expect(sent?.[0]).toBe("https://api.typesafe.ai/v1/systemone");
+    expect(JSON.parse(String(sent?.[1]?.body)).model).toBe(config.model);
+    expect(decision.classifierModel).toBe(config.model);
+  });
+
+  it.each([
+    { model: " " },
+    { model: 42 },
+    { model: "typesafe-ai/jev" },
+    { model: "jev-1.16" },
+    { model: "jev-1.16.0/other" },
+    { model: "jev-1.16.0", baseUrl: "https://ai-gateway.vercel.sh/typesafe" },
+  ])("rejects a mismatched Jev model %o", (config) => {
+    expect(() =>
+      jevClassifierProvider.create({
+        provider: "jev",
+        apiKey: "key",
+        ...config,
+      }),
+    ).toThrow("classifier.model must match the configured Jev endpoint");
+  });
+
   it("sends the direct TypeSafe model and classifier credential", async () => {
     let sent: FetchArgs | undefined;
     const { select } = createJevClassifier({
