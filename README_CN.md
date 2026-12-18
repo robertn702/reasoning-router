@@ -155,16 +155,19 @@ wire_api = "responses"
 | 提供商预设 | `clef`, `openai-decisions`, `microsoft-decision`, `liquid` | 参阅各提供商的模型或部署设置 |
 | 自托管 | `laya`, `kev`, `clm`, `sglang` | 自行运行服务器并在服务器上选择检查点 |
 
-例如，在启动代理或 Pi 前设置以下变量。OpenCode 可使用 `classifier.provider`、`classifier.apiKey` 和 `classifier.model`，也可使用相同的[环境变量](docs/environment.md)。
+启动代理、Pi 或 OpenCode 前，请设置以下[环境变量](docs/environment.md)。如果使用了 OpenCode 快速开始示例，请先从 `opencode.json` 中移除示例里的 `classifier` 配置块。否则，显式设置的 `classifier.provider`（`jev`）会覆盖 `REASONING_ROUTER_CLASSIFIER`。
+
+两个网关都不接受 `classifier.baseUrl`。请从配置中移除该字段。如果代理的 `.env` 文件中有 `REASONING_ROUTER_CLASSIFIER_BASE_URL`，也请删除该项，并在 shell 中取消设置：
 
 ```bash
+unset REASONING_ROUTER_CLASSIFIER_BASE_URL
 export REASONING_ROUTER_CLASSIFIER=vercel
 export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
 export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-2
 ```
 
 <a id="gemini-decision-1"></a>
-使用 OpenRouter 时，请设置 `openrouter`、OpenRouter 密钥和 `~typesafe/jev-latest` 等模型 ID。两个网关都应留空 `baseUrl`，模型 ID 由网关在首次请求时检查。参阅[失败时的行为](packages/classifiers/README_CN.md#hosted-decision-models)和[从 `gemini-decision` 迁移](packages/classifiers/README_CN.md#gemini-decision-1)。
+使用 OpenRouter 时，请设置 `openrouter`、OpenRouter 密钥和 `~typesafe/jev-latest` 等模型 ID。网关在首次请求时检查模型 ID。参阅[失败时的行为](packages/classifiers/README_CN.md#hosted-decision-models)和[从 `gemini-decision` 迁移](packages/classifiers/README_CN.md#gemini-decision-1)。
 
 <a id="supported-models"></a>
 <a id="built-in-generation-models"></a>
