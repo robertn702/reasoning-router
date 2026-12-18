@@ -1,6 +1,6 @@
 {
   "name": "@reasoning-router/proxy",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Standalone adaptive reasoning effort proxy for Responses and Messages API clients",
   "type": "module",
   "license": "MIT",
@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@reasoning-router/classifiers": "^0.9.0",
-    "@reasoning-router/core": "^0.4.1",
+    "@reasoning-router/core": "^0.4.2",
     "zod": "^4.6.5"
   }
 }
