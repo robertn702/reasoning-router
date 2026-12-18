@@ -1,8 +1,11 @@
 import {
   type ClassificationPolicy,
   type Effort,
+  type ModelProfile,
   parseConfig,
+  parseModelProfiles,
   routingEnvShape,
+  validateProfileEfforts,
 } from "@reasoning-router/core";
 import { z } from "zod";
 
@@ -15,6 +18,7 @@ export interface AppConfig extends ClassificationPolicy {
     auth: { policy: "forward" } | { policy: "key"; apiKey: string };
   };
   baseEffort: Effort | undefined;
+  modelProfiles: readonly ModelProfile[];
   classifierTimeoutMs: number;
   maxRequestBytes: number;
   maxInFlight: number;
@@ -113,6 +117,25 @@ const envSchema = z
     REASONING_ROUTER_ANTHROPIC_UPSTREAM_BASE_URL:
       upstreamUrl(ANTHROPIC_UPSTREAM).optional(),
     REASONING_ROUTER_ANTHROPIC_UPSTREAM_API_KEY: z.string().optional(),
+    REASONING_ROUTER_MODEL_PROFILES: z
+      .string()
+      .optional()
+      .transform((raw, ctx) => {
+        if (raw === undefined) return undefined;
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          ctx.addIssue("REASONING_ROUTER_MODEL_PROFILES must be valid JSON");
+          return z.NEVER;
+        }
+        try {
+          return parseModelProfiles(parsed);
+        } catch (error) {
+          ctx.addIssue(error instanceof Error ? error.message : String(error));
+          return z.NEVER;
+        }
+      }),
     REASONING_ROUTER_PORT: leadingInteger(
       "4320",
       z.int(PORT).min(1, PORT).max(65_535, PORT),
@@ -195,10 +218,21 @@ const envSchema = z
       for (const issue of issues) ctx.addIssue(issue);
       return z.NEVER;
     }
+    const modelProfiles = env.REASONING_ROUTER_MODEL_PROFILES ?? [];
+    try {
+      validateProfileEfforts(modelProfiles, [
+        ["baseEffort", env.REASONING_ROUTER_BASE_EFFORT],
+        ["fallbackEffort", env.REASONING_ROUTER_FALLBACK_EFFORT],
+      ]);
+    } catch (error) {
+      ctx.addIssue(error instanceof Error ? error.message : String(error));
+      return z.NEVER;
+    }
     return {
       maxRetries: env.REASONING_ROUTER_MAX_RETRIES,
       fallbackMode: env.REASONING_ROUTER_FALLBACK_MODE,
       fallbackEffort: env.REASONING_ROUTER_FALLBACK_EFFORT,
+      modelProfiles,
       port: env.REASONING_ROUTER_PORT,
       upstreamBaseUrl: upstream.baseUrl,
       anthropicUpstream:

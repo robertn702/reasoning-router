@@ -58,6 +58,30 @@
 
 `profiles.<name>.model` 必须是 `wrap` 中的引用之一。配置档名称以 `reasoning-router/<name>` 提供，因此不能包含斜杠或空白，也不能与已注册的模型 ID 相同。配置档只改变分类器指令；上游模型和请求与被包装模型相同。使用配置档时，每条 `ReasoningDecision` 事件都会将该配置档名称记录为 `profile`。无法接受指令的分类器会以配置错误拒绝该配置档选项。使用 `fixedEffort` 时不会调用分类器，因此配置档指令不会生效。
 
+<a id="custom-model-profiles"></a>
+## 自定义模型配置档
+
+要包装不在内置注册表中的模型，请将其源引用加入 `wrap`，并在 `modelProfiles` 中声明配置档：
+
+```jsonc
+{
+  "plugins": [{ "package": "@reasoning-router/opencode", "options": {
+    "wrap": { "anthropic": ["anthropic/claude-fable-5-2"] },
+    "modelProfiles": {
+      "claude-fable-5-2": {
+        "provider": "anthropic",
+        "name": "Claude Fable 5.2",
+        "supportedEfforts": ["low", "medium", "high", "xhigh", "max"],
+        "defaultBaseEffort": "high"
+      }
+    }
+  }}],
+  "model": "reasoning-router/claude-fable-5-2"
+}
+```
+
+每个条目必须包含 `provider`、`supportedEfforts` 和 `defaultBaseEffort`；`name` 可选，默认为模型 ID。配置的 ID 不能包含斜杠或空白，也不能与内置模型 ID 冲突。每个配置的配置档都必须支持所选的 `baseEffort`、`fixedEffort` 和 `fallbackEffort`。
+
 对于 OpenAI Decisions（公开测试版），请将 `classifier` 块替换为：
 
 ```jsonc
@@ -78,6 +102,7 @@
 | `classifier.timeoutMs` | `4000` | 分类的总预算，含重试。 |
 | `wrap` | 无 | 必填的非空对象，包含 `openai`/`anthropic` 源引用。 |
 | `profiles` | 无 | 带有分类器指令的命名别名（参见[配置档](#profiles)）。 |
+| `modelProfiles` | 无 | 额外的模型 ID 与强度配置档（参见[自定义模型配置档](#custom-model-profiles)）。 |
 | `decisionsLogPath` | 关闭 | `ReasoningDecision` JSONL 的绝对路径。 |
 | `baseEffort` | 配置档默认值 | 响应中报告的请求级强度。 |
 | `fixedEffort` | 无 | 跳过分类器，始终使用此强度。 |

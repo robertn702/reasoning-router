@@ -119,12 +119,18 @@ export const MODELS: readonly ModelProfile[] = Object.freeze([
   ),
 ]);
 
-export function modelsFor(provider: Provider): readonly ModelProfile[] {
-  return MODELS.filter((model) => model.provider === provider);
+export function modelsFor(
+  provider: Provider,
+  models: readonly ModelProfile[] = MODELS,
+): readonly ModelProfile[] {
+  return models.filter((model) => model.provider === provider);
 }
 
-export function findModel(id: unknown): ModelProfile | undefined {
-  return MODELS.find((model) => model.id === id);
+export function findModel(
+  id: unknown,
+  models: readonly ModelProfile[] = MODELS,
+): ModelProfile | undefined {
+  return models.find((model) => model.id === id);
 }
 
 export function supportsEffort(

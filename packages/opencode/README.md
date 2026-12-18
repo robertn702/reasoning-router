@@ -75,6 +75,29 @@ when a profile was used. A classifier that cannot accept instructions rejects
 the profile option with a configuration error. With `fixedEffort`, no
 classifier is called, so profile instructions have no effect.
 
+## Custom model profiles
+
+To wrap a model that is not in the built-in registry, add its source ref to `wrap` and declare its profile in `modelProfiles`:
+
+```jsonc
+{
+  "plugins": [{ "package": "@reasoning-router/opencode", "options": {
+    "wrap": { "anthropic": ["anthropic/claude-fable-5-2"] },
+    "modelProfiles": {
+      "claude-fable-5-2": {
+        "provider": "anthropic",
+        "name": "Claude Fable 5.2",
+        "supportedEfforts": ["low", "medium", "high", "xhigh", "max"],
+        "defaultBaseEffort": "high"
+      }
+    }
+  }}],
+  "model": "reasoning-router/claude-fable-5-2"
+}
+```
+
+Each entry requires `provider`, `supportedEfforts`, and `defaultBaseEffort`; `name` is optional and defaults to the model ID. Configured IDs cannot contain slashes or whitespace and cannot collide with a built-in model ID. Every configured profile must support the selected `baseEffort`, `fixedEffort`, and `fallbackEffort`.
+
 For OpenAI Decisions (public beta), replace the `classifier` block with:
 
 ```jsonc
@@ -96,6 +119,7 @@ example.
 | `classifier.timeoutMs` | `4000` | Total classification budget, including retries. |
 | `wrap` | none | Required nonempty object of `openai`/`anthropic` source refs. |
 | `profiles` | none | Named aliases with classifier instructions (see [Profiles](#profiles)). |
+| `modelProfiles` | none | Additional model IDs and effort profiles (see [Custom model profiles](#custom-model-profiles)). |
 | `decisionsLogPath` | off | Absolute path for `ReasoningDecision` JSONL. |
 | `baseEffort` | profile default | Request-level effort reported by responses. |
 | `fixedEffort` | none | Skip the classifier and always use this effort. |

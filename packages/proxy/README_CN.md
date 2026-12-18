@@ -39,6 +39,17 @@ curl --fail http://127.0.0.1:4320/ready
 分类器设置请参阅 [`docs/environment.md`](../../docs/environment.md)，
 探针、关闭、限制和转发请参阅 [`docs/behavior.md`](../../docs/behavior.md)。
 
+<a id="custom-model-profiles"></a>
+## 自定义模型配置档
+
+要接受不在内置注册表中的模型，请将 `REASONING_ROUTER_MODEL_PROFILES` 设置为以模型 ID 为键的 JSON 对象：
+
+```dotenv
+REASONING_ROUTER_MODEL_PROFILES={"claude-fable-5-2":{"provider":"anthropic","name":"Claude Fable 5.2","supportedEfforts":["low","medium","high","xhigh","max"],"defaultBaseEffort":"high"}}
+```
+
+每个条目必须包含 `provider`、`supportedEfforts` 和 `defaultBaseEffort`；`name` 可选，默认为模型 ID。ID 不能包含斜杠或空白，也不能与内置模型 ID 冲突。每个配置的配置档都必须支持 `REASONING_ROUTER_BASE_EFFORT` 和 `REASONING_ROUTER_FALLBACK_EFFORT`。
+
 <a id="trust-model"></a>
 ## 信任模型
 

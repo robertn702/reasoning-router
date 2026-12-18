@@ -36,6 +36,18 @@ curl --fail http://127.0.0.1:4320/ready
 
 すべての変数を確認するには `reasoning-router --help` を実行してください。デフォルト値は [`.env.example`](../../.env.example)、分類器の設定は [`docs/environment.md`](../../docs/environment.md)、プローブ、シャットダウン、制限、転送については [`docs/behavior.md`](../../docs/behavior.md) を参照してください。
 
+<a id="custom-model-profiles"></a>
+
+## カスタムモデルプロファイル
+
+組み込みレジストリにないモデルを受け入れるには、`REASONING_ROUTER_MODEL_PROFILES` をモデル ID をキーとする JSON オブジェクトに設定します:
+
+```dotenv
+REASONING_ROUTER_MODEL_PROFILES={"claude-fable-5-2":{"provider":"anthropic","name":"Claude Fable 5.2","supportedEfforts":["low","medium","high","xhigh","max"],"defaultBaseEffort":"high"}}
+```
+
+各エントリには `provider`、`supportedEfforts`、`defaultBaseEffort` が必要です。`name` は省略可能で、デフォルトはモデル ID です。ID はスラッシュや空白を含められず、組み込みモデル ID と衝突できません。設定した各プロファイルは `REASONING_ROUTER_BASE_EFFORT` と `REASONING_ROUTER_FALLBACK_EFFORT` をサポートする必要があります。
+
 <a id="trust-model"></a>
 
 ## 信頼モデル

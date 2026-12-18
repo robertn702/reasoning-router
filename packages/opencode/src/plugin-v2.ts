@@ -8,9 +8,12 @@ import type {
 
 import {
   MODELS,
+  type ModelProfile,
+  modelProfilesSchema,
   modelsFor,
   type Provider,
   parseConfig,
+  parseModelProfiles,
 } from "@reasoning-router/core";
 import { z } from "zod";
 import {
@@ -114,13 +117,23 @@ const wrapOptionsSchema = z.object({
     )
     .refine((wrap) => wrap.openai || wrap.anthropic, WRAP),
   profiles: profilesOptionsSchema,
+  modelProfiles: modelProfilesSchema,
 });
 
 function parseWrap(options: unknown): {
   refs: { group: Provider; providerID: string; modelID: string; ref: string }[];
   profiles: ProfileAlias[];
+  models: readonly ModelProfile[];
 } {
-  const { wrap, profiles = {} } = parseConfig(wrapOptionsSchema, options);
+  const {
+    wrap,
+    profiles = {},
+    modelProfiles,
+  } = parseConfig(wrapOptionsSchema, options);
+  const models: readonly ModelProfile[] = [
+    ...MODELS,
+    ...parseModelProfiles(modelProfiles),
+  ];
   const refs = (["openai", "anthropic"] as const).flatMap((group) =>
     (wrap[group] ?? []).map((ref) => {
       const slash = ref.indexOf("/");
@@ -134,7 +147,7 @@ function parseWrap(options: unknown): {
   );
   const refSet = new Set(refs.map((ref) => ref.ref));
   const aliases = Object.entries(profiles).map(([name, profile]) => {
-    if (MODELS.some((model) => model.id === name))
+    if (models.some((model) => model.id === name))
       throw new Error(
         `reasoning-router: profile ${name} conflicts with a registered model name`,
       );
@@ -144,7 +157,7 @@ function parseWrap(options: unknown): {
       );
     return { name, instructions: profile.instructions, ref: profile.model };
   });
-  return { refs, profiles: aliases };
+  return { refs, profiles: aliases, models };
 }
 
 const placeholderModel = (id: string, group: Provider): ModelInput => ({
@@ -166,7 +179,7 @@ const placeholderModel = (id: string, group: Provider): ModelInput => ({
 });
 
 export async function setupV2(ctx: Host): Promise<() => void> {
-  const { refs, profiles } = parseWrap(ctx.options);
+  const { refs, profiles, models: allModels } = parseWrap(ctx.options);
   const refsByRef = new Map(refs.map((ref) => [ref.ref, ref]));
   const runtime = createPluginRuntime(ctx.options);
   const exchanges = new WeakMap<Request, Exchange>();
@@ -175,7 +188,7 @@ export async function setupV2(ctx: Host): Promise<() => void> {
 
   await ctx.provider.transform((editor) => {
     const models = [...new Set(refs.map((ref) => ref.group))].flatMap((group) =>
-      modelsFor(group).map((profile) => {
+      modelsFor(group, allModels).map((profile) => {
         const placeholder = placeholderModel(profile.id, group);
         return { ...placeholder, name: profile.name };
       }),
@@ -203,7 +216,7 @@ export async function setupV2(ctx: Host): Promise<() => void> {
       const source = editor.get(providerID, modelID);
       const provider = editor.provider.get(providerID)?.provider;
       const apiID = source?.modelID ?? source?.id ?? modelID;
-      const profile = MODELS.find(
+      const profile = allModels.find(
         (model) => model.id === apiID && model.provider === group,
       );
       const sourcePackage = source?.package ?? provider?.package;
@@ -279,7 +292,7 @@ export async function setupV2(ctx: Host): Promise<() => void> {
     }
     if (!errors.length)
       for (const id of [
-        ...MODELS.map((model) => model.id),
+        ...allModels.map((model) => model.id),
         ...profiles.map((profile) => profile.name),
       ])
         if (!next.has(id)) editor.remove(PROVIDER_ID, id);

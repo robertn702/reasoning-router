@@ -13,6 +13,7 @@ import {
   type EffortSelector,
   type Evidence,
   forwardUpstream,
+  type ModelProfile,
   mergeAnthropicBeta,
   type PreparedRequest,
   type Provider,
@@ -34,6 +35,7 @@ export interface AppServerOptions {
     auth: { policy: "forward" } | { policy: "key"; apiKey: string };
   };
   baseEffort?: Effort;
+  models?: readonly ModelProfile[];
   selectEffort?: EffortSelector;
   onEvidence?: (evidence: Evidence) => void;
   maxRequestBytes?: number;
@@ -233,6 +235,7 @@ export function createAppServer(options: AppServerOptions): Server {
     baseEffort: options.baseEffort,
     selectEffort,
     onEvidence: options.onEvidence,
+    models: options.models,
   });
 
   const server = createServer((request, response) => {
@@ -446,7 +449,7 @@ async function handle(
 
       let prepared: PreparedRequest | null;
       try {
-        const model = resolveModel(parsed);
+        const model = resolveModel(parsed, options.models);
         const body = validateRequest(parsed, model, provider);
         const session = correlationId(
           request.headers["x-reasoning-router-session-id"],

@@ -246,7 +246,7 @@ REASONING_ROUTER_CLASSIFIER=sglang reasoning-router
 
 ## 지원 모델
 
-라우터는 이 목록에 없는 모델을 로컬에서 거부합니다. 사용자의 업스트림 계정에서 해당 모델을 사용할 수 있는지는 별개의 문제입니다.
+라우터는 이 목록에 없는 모델을 로컬에서 거부합니다. 사용자의 업스트림 계정에서 해당 모델을 사용할 수 있는지는 별개의 문제입니다. 추가 프로필은 OpenCode 플러그인(`modelProfiles`) 또는 프록시(`REASONING_ROUTER_MODEL_PROFILES`)에서 설정할 수 있습니다. 플러그인과 프록시 README를 참조하세요.
 
 | 모델 | ID | API | 추론 수준 | 기본 추론 수준 | Pi |
 | --- | --- | --- | --- | --- | --- |

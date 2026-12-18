@@ -483,6 +483,86 @@ describe("V2 wrap aliases", () => {
     h.cleanup();
   });
 
+  it("wraps a configured custom model profile without a registry entry", async () => {
+    const source = sources();
+    source
+      .get("claude")!
+      .models.set("claude-fable-5-2", model("claude", "claude-fable-5-2"));
+    const upstreamModels: string[] = [];
+    mockFetch(async (request) => {
+      upstreamModels.push((await request.json()).model);
+      return new Response("{}", {
+        headers: { "content-type": "application/json" },
+      });
+    });
+    const h = await host(
+      {
+        fixedEffort: "high",
+        wrap: { anthropic: ["claude/claude-fable-5-2"] },
+        modelProfiles: {
+          "claude-fable-5-2": {
+            provider: "anthropic",
+            name: "Claude Fable 5.2",
+            supportedEfforts: ["low", "medium", "high", "xhigh", "max"],
+            defaultBaseEffort: "high",
+          },
+        },
+      },
+      source,
+    );
+    expect(h.registrations[0]!.models.map((entry) => entry.id)).toContain(
+      "claude-fable-5-2",
+    );
+    expect(h.aliases.get("claude-fable-5-2")).toMatchObject({
+      id: "claude-fable-5-2",
+      modelID: "claude-fable-5-2",
+      name: "Claude Fable 5.2",
+    });
+    const response = await h.exchange(
+      {
+        model: "claude-fable-5-2",
+        messages: [{ role: "user", content: "hi" }],
+      },
+      {
+        model: "claude-fable-5-2",
+        url: "https://claude.test/v1/messages",
+        headers: { "x-api-key": "tenant" },
+      },
+    );
+    expect(response.response.status).toBe(200);
+    await response.response.text();
+    expect(upstreamModels).toEqual(["claude-fable-5-2"]);
+    h.cleanup();
+  });
+
+  it("rejects invalid custom model profile options", async () => {
+    await expect(
+      host({
+        ...base,
+        modelProfiles: {
+          "claude-fable-5-2": {
+            provider: "anthropic",
+            supportedEfforts: ["low", "medium", "high", "xhigh", "max"],
+            defaultBaseEffort: "high",
+            extra: true,
+          },
+        },
+      }),
+    ).rejects.toThrow("unknown modelProfiles option extra");
+    await expect(
+      host({
+        ...base,
+        modelProfiles: {
+          "claude-fable-5-2": {
+            provider: "anthropic",
+            supportedEfforts: ["low"],
+            defaultBaseEffort: "low",
+          },
+        },
+      }),
+    ).rejects.toThrow("does not support fixedEffort high");
+  });
+
   it("exposes configured profiles with classifier instructions and logs the profile", async () =>
     withLog(async (path) => {
       const classifierRequests: any[] = [];

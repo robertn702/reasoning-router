@@ -345,7 +345,9 @@ Select `provider: "gemini-decision"` to use Gemini Decision 1 through Vercel AI 
 ## Supported models
 
 The router rejects any other model locally. Whether your upstream account can
-use a model is a separate question.
+use a model is a separate question. Additional profiles can be configured in the
+OpenCode plugin (`modelProfiles`) or the proxy (`REASONING_ROUTER_MODEL_PROFILES`);
+see the plugin and proxy READMEs.
 
 | Model | ID | API | Efforts | Base effort | Pi |
 | --- | --- | --- | --- | --- | --- |

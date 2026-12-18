@@ -40,6 +40,19 @@ mode only a loopback Anthropic upstream is allowed; client `x-api-key` and/or
 `authorization` are forwarded. The plugin instead wraps an existing Anthropic
 model via `wrap.anthropic` and reuses its provider's route and key.
 
+## Custom model profiles
+
+`REASONING_ROUTER_MODEL_PROFILES` is an optional JSON object keyed by model ID.
+Each entry needs `provider` (`openai` or `anthropic`), `supportedEfforts`, and
+`defaultBaseEffort`; `name` is optional and defaults to the model ID. IDs
+cannot contain slashes or whitespace and cannot collide with a built-in model
+ID. Every configured profile must support `REASONING_ROUTER_BASE_EFFORT` and
+`REASONING_ROUTER_FALLBACK_EFFORT`.
+
+```dotenv
+REASONING_ROUTER_MODEL_PROFILES={"claude-fable-5-2":{"provider":"anthropic","name":"Claude Fable 5.2","supportedEfforts":["low","medium","high","xhigh","max"],"defaultBaseEffort":"high"}}
+```
+
 ## Migrating from opencode-jev-router
 
 | opencode-jev-router | reasoning-router |

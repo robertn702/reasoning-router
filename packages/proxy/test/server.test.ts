@@ -86,6 +86,46 @@ describe("local shape validation", () => {
   });
 });
 
+describe("configured model profiles", () => {
+  it("accepts a custom profile through app server options", async () => {
+    const upstream = await startUpstream((request, response) => {
+      response.end(JSON.stringify({ seen: request.url }));
+    });
+    const app = await startLimitedApp(upstream.url, {
+      models: [
+        {
+          id: "claude-fable-5-2",
+          name: "Claude Fable 5.2",
+          provider: "anthropic",
+          supportedEfforts: ["low", "medium", "high", "xhigh", "max"],
+          defaultBaseEffort: "high",
+          supportsConfigurationUpdate: true,
+        },
+      ],
+      anthropicUpstream: {
+        baseUrl: `${upstream.url}/v1`,
+        auth: { policy: "forward" },
+      },
+      selectEffort: async () => ({
+        effort: "low",
+        classifierLatencyMs: 0,
+        fallback: null,
+      }),
+    });
+    const response = await fetch(`${app}/v1/messages`, {
+      method: "POST",
+      headers: { "x-api-key": "test" },
+      body: JSON.stringify({
+        model: "claude-fable-5-2",
+        messages: [{ role: "user", content: "hi" }],
+      }),
+    });
+    expect(response.status).toBe(200);
+    await response.text();
+    expect(upstream.requests).toHaveLength(1);
+  });
+});
+
 describe("Host validation", () => {
   const body = JSON.stringify({
     model: "gpt-6-astra",

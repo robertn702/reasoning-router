@@ -43,6 +43,16 @@ Run `reasoning-router --help` for every variable. See
 and [`docs/behavior.md`](../../docs/behavior.md) for probes, shutdown, limits,
 and forwarding.
 
+## Custom model profiles
+
+To accept a model that is not in the built-in registry, set `REASONING_ROUTER_MODEL_PROFILES` to a JSON object keyed by model ID:
+
+```dotenv
+REASONING_ROUTER_MODEL_PROFILES={"claude-fable-5-2":{"provider":"anthropic","name":"Claude Fable 5.2","supportedEfforts":["low","medium","high","xhigh","max"],"defaultBaseEffort":"high"}}
+```
+
+Each entry requires `provider`, `supportedEfforts`, and `defaultBaseEffort`; `name` is optional and defaults to the model ID. IDs cannot contain slashes or whitespace or collide with a built-in model ID. Every configured profile must support `REASONING_ROUTER_BASE_EFFORT` and `REASONING_ROUTER_FALLBACK_EFFORT`.
+
 ## Trust model
 
 The proxy is for a single trusted machine. It listens only on `127.0.0.1`
