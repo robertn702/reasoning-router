@@ -157,9 +157,8 @@ The packages are:
 - [`@reasoning-router/opencode`](packages/opencode): the OpenCode V2 plugin.
 - [`@reasoning-router/classifiers`](packages/classifiers): the
   classifiers (Jev, Cloudflare Clef, Laya, Kev, OpenAI Decisions, CLM,
-  Microsoft-Decision-1, Liquid d1, SGLang, Gemini Decision 1, Vercel AI
-  Gateway, and OpenRouter), selected by
-  `classifier.provider`.
+  Microsoft-Decision-1, Liquid d1, SGLang, Vercel AI Gateway, and OpenRouter),
+  selected by `classifier.provider`.
 - [`@reasoning-router/pi`](packages/pi): the Pi extension (Claude models
   only, for now).
 - [`@reasoning-router/proxy`](packages/proxy): the standalone
@@ -360,7 +359,8 @@ has not.
 
 ### Gemini Decision 1
 
-Select `provider: "gemini-decision"` to use Gemini Decision 1 through Vercel AI Gateway. See the [classifiers README](packages/classifiers/README.md#gemini-decision-1) for settings and setup. Only bounded text state is sent. Mocked tests cover API compatibility; effort-selection quality is unvalidated and existing defaults are unchanged.
+The `gemini-decision` preset is deprecated. Use `vercel` with model
+`google/gemini-decision-1`. See the [migration examples](packages/classifiers/README.md#gemini-decision-1).
 
 ## Supported models
 

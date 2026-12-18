@@ -240,11 +240,16 @@ templates with a 400, which falls back without a retry.
 
 ## Gemini Decision 1
 
-Gemini Decision 1 uses Vercel AI Gateway. Set `provider: "gemini-decision"` and a Gateway `apiKey`; `baseUrl` defaults to `https://ai-gateway.vercel.sh/typesafe` and `model` to `google/gemini-decision-1`. Other endpoints and models are rejected. `timeoutMs` uses the existing shared classification deadline (4000 ms by default). Only bounded text state is sent. API compatibility is covered by mocked tests; effort-selection quality is unvalidated and defaults are unchanged. See [contract and configuration](../../docs/classifiers/gemini-decision.md).
+The `gemini-decision` preset is deprecated and still works in this release.
+To migrate, keep your Vercel AI Gateway key, change the provider to `vercel`,
+and set `model` to `google/gemini-decision-1`. Remove `classifier.baseUrl` and
+unset `REASONING_ROUTER_CLASSIFIER_BASE_URL` if set. The [HTTP request](../../docs/classifiers/gemini-decision.md)
+stays the same. Decision logs will show `vercel` as the classifier.
 
 ```ts
 classifier: {
-  provider: "gemini-decision",
+  provider: "vercel",
+  model: "google/gemini-decision-1",
   apiKey: process.env.REASONING_ROUTER_CLASSIFIER_API_KEY,
   timeoutMs: 4000,
 }
@@ -253,7 +258,8 @@ classifier: {
 Proxy and Pi (after configuring the usual upstream or harness credentials):
 
 ```bash
-export REASONING_ROUTER_CLASSIFIER=gemini-decision
+export REASONING_ROUTER_CLASSIFIER=vercel
+export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1
 export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
 export REASONING_ROUTER_CLASSIFICATION_TIMEOUT_MS=4000
 reasoning-router
@@ -262,7 +268,9 @@ reasoning-router
 
 For OpenCode JSON configuration, use `"apiKey": "{env:REASONING_ROUTER_CLASSIFIER_API_KEY}"` in the `classifier` option.
 
-`geminiDecisionClassifierProvider`, `createGeminiDecisionTransport`, `resolveGeminiDecisionConnection`, `GeminiDecisionConnection`.
+The `geminiDecisionClassifierProvider`, `createGeminiDecisionTransport`,
+`resolveGeminiDecisionConnection`, and `GeminiDecisionConnection` exports are
+deprecated. Use the corresponding Vercel exports below.
 
 ## Exports
 

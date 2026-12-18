@@ -67,18 +67,19 @@ const geminiDecisionConnectionSchema = z
     };
   });
 
+/** @deprecated Use VercelConnection with model `google/gemini-decision-1`. */
 export type GeminiDecisionConnection = z.output<
   typeof geminiDecisionConnectionSchema
 >;
 
-/** Validates the Gateway key, fixed endpoint, and Gemini Decision 1 model. */
+/** @deprecated Use resolveVercelConnection with model `google/gemini-decision-1` and omit baseUrl. */
 export function resolveGeminiDecisionConnection(
   config: Readonly<Record<string, unknown>>,
 ): GeminiDecisionConnection {
   return parseConfig(geminiDecisionConnectionSchema, config);
 }
 
-/** Gemini Decision 1 over the existing System One transport, through Vercel AI Gateway. */
+/** @deprecated Use createVercelTransport with model `google/gemini-decision-1`. */
 export function createGeminiDecisionTransport(
   connection: GeminiDecisionConnection & { fetch?: Fetch },
 ): Classifier {
@@ -92,8 +93,7 @@ export function createGeminiDecisionTransport(
 }
 
 /**
- * Selected by `classifier: { provider: "gemini-decision", apiKey, baseUrl, model, timeoutMs }`.
- * An optional `model` must be one the endpoint serves.
+ * @deprecated Use vercelClassifierProvider with model `google/gemini-decision-1` and omit baseUrl.
  */
 export const geminiDecisionClassifierProvider: ClassifierProvider = {
   name: "gemini-decision",

@@ -108,7 +108,7 @@ wire_api = "responses"
 
 - [`@reasoning-router/core`](packages/core/README_JA.md): ハーネスにも分類器にも依存しない、共有のルーター。
 - [`@reasoning-router/opencode`](packages/opencode/README_JA.md): OpenCode V2 プラグイン。
-- [`@reasoning-router/classifiers`](packages/classifiers/README_JA.md): 分類器（Jev、Cloudflare Clef、Laya、Kev、OpenAI Decisions、CLM、Microsoft-Decision-1、Liquid d1、SGLang、Gemini Decision 1、Vercel AI Gateway、OpenRouter）。`classifier.provider` で選択します。
+- [`@reasoning-router/classifiers`](packages/classifiers/README_JA.md): 分類器（Jev、Cloudflare Clef、Laya、Kev、OpenAI Decisions、CLM、Microsoft-Decision-1、Liquid d1、SGLang、Vercel AI Gateway、OpenRouter）。`classifier.provider` で選択します。
 - [`@reasoning-router/pi`](packages/pi/README_JA.md): Pi 拡張機能（現時点では Claude モデルのみ）。
 - [`@reasoning-router/proxy`](packages/proxy/README_JA.md): スタンドアロンの Responses/Messages プロキシ（コマンド `reasoning-router`）。
 
@@ -259,7 +259,8 @@ REASONING_ROUTER_CLASSIFIER=sglang reasoning-router
 <a id="gemini-decision-1"></a>
 ### Gemini Decision 1
 
-`provider: "gemini-decision"` を選択すると、Vercel AI Gateway 経由で Gemini Decision 1 を利用できます。設定と使い方は[分類器 README](packages/classifiers/README_JA.md#gemini-decision-1)を参照してください。長さに上限のあるテキスト状態のみを送ります。モックテストで API 互換性を確認しており、推論強度の選択品質は未検証です。既存のデフォルト設定は変更しません。
+`gemini-decision` プリセットは非推奨です。`vercel` を使い、モデルに
+`google/gemini-decision-1` を指定してください。[移行例](packages/classifiers/README_JA.md#gemini-decision-1)を参照してください。
 
 <a id="supported-models"></a>
 

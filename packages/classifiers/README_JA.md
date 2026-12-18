@@ -165,11 +165,16 @@ Liquid AI のホスト型判断モデル [Liquid d1](https://docs.liquid.ai/lfm/
 <a id="gemini-decision-1"></a>
 ## Gemini Decision 1
 
-Gemini Decision 1 は Vercel AI Gateway 経由で利用します。`provider: "gemini-decision"` と Gateway の `apiKey` を設定します。`baseUrl` は `https://ai-gateway.vercel.sh/typesafe`、`model` は `google/gemini-decision-1` がデフォルトです。他のエンドポイントやモデルは拒否されます。`timeoutMs` は既存の共有分類期限（デフォルト 4000 ms）を使います。長さに上限のあるテキスト状態のみを送ります。モックテストで API 互換性を確認しており、推論強度の選択品質は未検証です。デフォルト設定は変更しません。[契約と設定](../../docs/classifiers/gemini-decision.md)を参照してください。
+`gemini-decision` プリセットは非推奨ですが、このリリースでは引き続き動作します。
+移行するには、Vercel AI Gateway のキーはそのままにして、プロバイダーを `vercel` に変更し、
+`model` に `google/gemini-decision-1` を設定します。`classifier.baseUrl` を削除し、
+`REASONING_ROUTER_CLASSIFIER_BASE_URL` が設定されている場合は解除してください。[HTTP リクエスト](../../docs/classifiers/gemini-decision.md)は変わりません。
+判断ログでは、分類器は `vercel` と表示されます。
 
 ```ts
 classifier: {
-  provider: "gemini-decision",
+  provider: "vercel",
+  model: "google/gemini-decision-1",
   apiKey: process.env.REASONING_ROUTER_CLASSIFIER_API_KEY,
   timeoutMs: 4000,
 }
@@ -178,7 +183,8 @@ classifier: {
 プロキシと Pi（通常の上流またはハーネスの認証情報を設定した後）：
 
 ```bash
-export REASONING_ROUTER_CLASSIFIER=gemini-decision
+export REASONING_ROUTER_CLASSIFIER=vercel
+export REASONING_ROUTER_CLASSIFIER_MODEL=google/gemini-decision-1
 export REASONING_ROUTER_CLASSIFIER_API_KEY="$AI_GATEWAY_API_KEY"
 export REASONING_ROUTER_CLASSIFICATION_TIMEOUT_MS=4000
 reasoning-router
@@ -187,7 +193,9 @@ reasoning-router
 
 OpenCode の JSON 設定では、`classifier` オプションに `"apiKey": "{env:REASONING_ROUTER_CLASSIFIER_API_KEY}"` を指定します。
 
-`geminiDecisionClassifierProvider`, `createGeminiDecisionTransport`, `resolveGeminiDecisionConnection`, `GeminiDecisionConnection`.
+`geminiDecisionClassifierProvider`、`createGeminiDecisionTransport`、
+`resolveGeminiDecisionConnection`、`GeminiDecisionConnection` のエクスポートは非推奨です。
+下記の対応する Vercel のエクスポートを使用してください。
 
 ## エクスポート
 

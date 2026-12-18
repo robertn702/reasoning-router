@@ -129,7 +129,7 @@ wire_api = "responses"
 - [`@reasoning-router/core`](packages/core/README_CN.md)：共享的、与 harness 和分类器无关的路由器。
 - [`@reasoning-router/opencode`](packages/opencode/README_CN.md)：OpenCode V2 插件。
 - [`@reasoning-router/classifiers`](packages/classifiers/README_CN.md)：各分类器
-  （Jev、Cloudflare Clef、Laya、Kev、OpenAI Decisions、CLM、Microsoft-Decision-1、Liquid d1、SGLang、Gemini Decision 1、Vercel AI Gateway 和 OpenRouter），通过 `classifier.provider` 选择。
+  （Jev、Cloudflare Clef、Laya、Kev、OpenAI Decisions、CLM、Microsoft-Decision-1、Liquid d1、SGLang、Vercel AI Gateway 和 OpenRouter），通过 `classifier.provider` 选择。
 - [`@reasoning-router/pi`](packages/pi/README_CN.md)：Pi 扩展（目前仅支持 Claude 模型）。
 - [`@reasoning-router/proxy`](packages/proxy/README_CN.md)：独立的
   Responses/Messages 代理（命令为 `reasoning-router`）。
@@ -306,7 +306,8 @@ REASONING_ROUTER_CLASSIFIER=sglang reasoning-router
 <a id="gemini-decision-1"></a>
 ### Gemini Decision 1
 
-设置 `provider: "gemini-decision"`，即可通过 Vercel AI Gateway 使用 Gemini Decision 1。设置和使用方法参见[分类器 README](packages/classifiers/README_CN.md#gemini-decision-1)。仅发送有长度限制的文本状态。模拟测试覆盖 API 兼容性；推理强度选择的质量尚未验证，现有默认设置保持不变。
+`gemini-decision` 预设已弃用。请使用 `vercel`，并将模型设为
+`google/gemini-decision-1`。参见[迁移示例](packages/classifiers/README_CN.md#gemini-decision-1)。
 
 <a id="supported-models"></a>
 ## 支持的模型

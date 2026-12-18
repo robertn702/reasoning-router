@@ -263,6 +263,11 @@ These are reversible:
   model needs no catalog update or startup request. The named Gemini, Liquid,
   and Jev presets retain their endpoint restrictions. Only direct TypeSafe
   accepts version pins in `jev`.
+- **Deprecate redundant presets before removal.** `gemini-decision` only
+  selects `google/gemini-decision-1` on Vercel, so users can migrate to
+  `vercel` in this release before removal in a later breaking release.
+  Keep presets that provide a distinct connection, such as direct TypeSafe
+  and Liquid. See the [Gemini request contract](classifiers/gemini-decision.md).
 - **Per-provider settings are documented only in
   `packages/classifiers/README.md`.** Other docs describe the shared
   `REASONING_ROUTER_CLASSIFIER*` variables generically and link there, so a new
@@ -342,9 +347,3 @@ supported path for that harness?
   models and their supported reasoning efforts, if one exists. Otherwise,
   maintain the registry as a separate package in this repo so it can be
   released more often than the core.
-
-- **Gemini Decision 1 is a `gemini-decision` preset** of the shared System One
-  transport, using Vercel AI Gateway's TypeSafe-compatible endpoint and fixed
-  `google/gemini-decision-1` model. The shared registry exposes it to the proxy,
-  OpenCode, and Pi without provider-specific core or harness code. See the
-  [verified contract](classifiers/gemini-decision.md). Defaults are unchanged.

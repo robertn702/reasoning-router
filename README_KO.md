@@ -108,7 +108,7 @@ wire_api = "responses"
 
 - [`@reasoning-router/core`](packages/core/README_KO.md): 하네스와 분류기에 독립적인 공유 라우터.
 - [`@reasoning-router/opencode`](packages/opencode/README_KO.md): OpenCode V2 플러그인.
-- [`@reasoning-router/classifiers`](packages/classifiers/README_KO.md): 분류기(Jev, Cloudflare Clef, Laya, Kev, OpenAI Decisions, CLM, Microsoft-Decision-1, Liquid d1, SGLang, Gemini Decision 1, Vercel AI Gateway, OpenRouter). `classifier.provider`로 선택합니다.
+- [`@reasoning-router/classifiers`](packages/classifiers/README_KO.md): 분류기(Jev, Cloudflare Clef, Laya, Kev, OpenAI Decisions, CLM, Microsoft-Decision-1, Liquid d1, SGLang, Vercel AI Gateway, OpenRouter). `classifier.provider`로 선택합니다.
 - [`@reasoning-router/pi`](packages/pi/README_KO.md): Pi 확장 프로그램(현재는 Claude 모델만 지원).
 - [`@reasoning-router/proxy`](packages/proxy/README_KO.md): 독립 실행형 Responses/Messages 프록시(명령어 `reasoning-router`).
 
@@ -259,7 +259,8 @@ REASONING_ROUTER_CLASSIFIER=sglang reasoning-router
 <a id="gemini-decision-1"></a>
 ### Gemini Decision 1
 
-`provider: "gemini-decision"`을 선택하면 Vercel AI Gateway를 통해 Gemini Decision 1을 사용합니다. 설정과 사용법은 [분류기 README](packages/classifiers/README_KO.md#gemini-decision-1)를 참조하세요. 길이가 제한된 텍스트 상태만 전송합니다. 모의 테스트는 API 호환성을 확인하며 추론 수준 선택 품질은 검증되지 않았습니다. 기존 기본 설정은 유지됩니다.
+`gemini-decision` 프리셋은 지원 중단 예정입니다. `vercel`을 사용하고 모델은
+`google/gemini-decision-1`로 설정하세요. [마이그레이션 예시](packages/classifiers/README_KO.md#gemini-decision-1)를 참조하세요.
 
 <a id="supported-models"></a>
 
