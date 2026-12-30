@@ -41,13 +41,20 @@ describe.each([
     transport: createVercelTransport,
   },
   {
+    provider: "vercel",
+    url: "https://ai-gateway.vercel.sh/typesafe/v1/systemone",
+    model: "google/gemini-decision-2",
+    resolve: resolveVercelConnection,
+    transport: createVercelTransport,
+  },
+  {
     provider: "openrouter",
     url: "https://openrouter.ai/api/v1/decisions",
     model: "~future/decision-latest:free",
     resolve: resolveOpenRouterConnection,
     transport: createOpenRouterTransport,
   },
-])("$provider", ({ provider, url, model, resolve, transport }) => {
+])("$provider ($model)", ({ provider, url, model, resolve, transport }) => {
   const config = { provider, apiKey: "gateway-secret", model };
   const select = (fetch: Fetch, timeoutMs = 1000) =>
     createClassifierSelector({
@@ -58,7 +65,7 @@ describe.each([
       requiresInstructions: true,
     });
 
-  it("accepts an unseen model and posts just the bounded state and effort question", async () => {
+  it("accepts the configured model and posts just the bounded state and effort question", async () => {
     expect(() =>
       createConfiguredSelector(config, classifierProviders, {}),
     ).not.toThrow();
